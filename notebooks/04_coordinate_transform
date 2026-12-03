@@ -1,1 +1,287 @@
 
+# ==========================================================
+# PROYEK ANALISIS DATA NEUTRINO ICECUBE - KELOMPOK A3
+# 04. TRANSFORMASI KOORDINAT DAN VISUALISASI
+# ==========================================================
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+from pathlib import Path
+from astropy.coordinates import SkyCoord
+import astropy.units as u
+
+# ----------------------------------------------------------
+# 1. KONFIGURASI LOKASI FILE
+# ----------------------------------------------------------
+
+INPUT_FILE = Path("data/processed/events_clean.csv")
+
+OUTPUT_FILE = Path(
+    "data/processed/events_transformed.csv"
+)
+
+FIGURE_DIR = Path("results/figures")
+FIGURE_DIR.mkdir(parents=True, exist_ok=True)
+
+if not INPUT_FILE.exists():
+    raise FileNotFoundError(
+        f"Dataset tidak ditemukan: {INPUT_FILE}"
+    )
+
+print("=" * 60)
+print("TRANSFORMASI KOORDINAT ICECUBE A3")
+print("=" * 60)
+
+# ----------------------------------------------------------
+# 2. MEMBACA DAN MEMERIKSA DATA
+# ----------------------------------------------------------
+
+# Pastikan kolom koordinat tersedia
+header = pd.read_csv(INPUT_FILE, nrows=0)
+
+required_columns = ["ra", "dec", "log10E"]
+
+for col in required_columns:
+    if col not in header.columns:
+        raise ValueError(
+            f"Kolom {col} tidak ditemukan dalam dataset."
+        )
+
+# Menghapus file output lama jika ada
+if OUTPUT_FILE.exists():
+    OUTPUT_FILE.unlink()
+
+# ----------------------------------------------------------
+# 3. TRANSFORMASI KOORDINAT SECARA BERTAHAP
+# ----------------------------------------------------------
+
+chunk_size = 100_000
+first_chunk = True
+
+rng = np.random.default_rng(42)
+
+energy_values = []
+sin_dec_values = []
+ra_values = []
+dec_values = []
+
+print("\nMemulai transformasi koordinat...")
+
+for i, chunk in enumerate(
+    pd.read_csv(INPUT_FILE, chunksize=chunk_size)
+):
+
+    # Mengambil koordinat ekuatorial
+    ra = chunk["ra"].to_numpy(dtype=float)
+    dec = chunk["dec"].to_numpy(dtype=float)
+
+    # Transformasi ke koordinat galaktik
+    coordinates = SkyCoord(
+        ra=ra * u.deg,
+        dec=dec * u.deg,
+        frame="icrs"
+    )
+
+    galactic_l = coordinates.galactic.l.deg
+    galactic_b = coordinates.galactic.b.deg
+
+    # Menambahkan kolom koordinat galaktik
+    chunk["l"] = galactic_l
+    chunk["b"] = galactic_b
+
+    # Menyimpan hasil setiap bagian
+    chunk.to_csv(
+        OUTPUT_FILE,
+        mode="w" if first_chunk else "a",
+        header=first_chunk,
+        index=False
+    )
+
+    first_chunk = False
+
+    # Mengumpulkan data untuk visualisasi
+    energy_values.append(
+        chunk["log10E"].to_numpy()
+    )
+
+    sin_dec_values.append(
+        np.sin(np.radians(dec))
+    )
+
+    # Mengambil sampel untuk peta langit
+    n_sample = min(5000, len(chunk))
+    idx = rng.choice(
+        len(chunk),
+        size=n_sample,
+        replace=False
+    )
+
+    ra_values.append(ra[idx])
+    dec_values.append(dec[idx])
+
+    print(
+        f"Bagian {i+1} selesai: {len(chunk)} event"
+    )
+
+# ----------------------------------------------------------
+# 4. MENGGABUNGKAN DATA VISUALISASI
+# ----------------------------------------------------------
+
+energy = np.concatenate(energy_values)
+sin_dec = np.concatenate(sin_dec_values)
+
+ra_sample = np.concatenate(ra_values)
+dec_sample = np.concatenate(dec_values)
+
+print("\nJumlah event ditransformasikan:", len(energy))
+
+# ----------------------------------------------------------
+# 5. HISTOGRAM DISTRIBUSI ENERGI
+# ----------------------------------------------------------
+
+plt.figure(figsize=(8, 5))
+
+plt.hist(
+    energy,
+    bins=60,
+    edgecolor="black"
+)
+
+plt.xlabel(r"$\log_{10}(E)$")
+plt.ylabel("Jumlah Event")
+plt.title("Distribusi Energi Neutrino IceCube")
+plt.grid(alpha=0.3)
+
+plt.tight_layout()
+
+plt.savefig(
+    FIGURE_DIR / "histogram_energi.png",
+    dpi=200
+)
+
+plt.close()
+
+# ----------------------------------------------------------
+# 6. HISTOGRAM DISTRIBUSI SIN DEC
+# ----------------------------------------------------------
+
+plt.figure(figsize=(8, 5))
+
+plt.hist(
+    sin_dec,
+    bins=50,
+    edgecolor="black"
+)
+
+plt.xlabel(r"$\sin(\mathrm{Dec})$")
+plt.ylabel("Jumlah Event")
+plt.title("Distribusi Deklinasi Neutrino IceCube")
+plt.grid(alpha=0.3)
+
+plt.tight_layout()
+
+plt.savefig(
+    FIGURE_DIR / "histogram_sin_dec.png",
+    dpi=200
+)
+
+plt.close()
+
+# ----------------------------------------------------------
+# 7. PETA PERSEBARAN EVENT SELURUH LANGIT
+# ----------------------------------------------------------
+
+fig = plt.figure(figsize=(10, 6))
+
+ax = fig.add_subplot(
+    111,
+    projection="mollweide"
+)
+
+# Konversi RA ke rentang -180 sampai 180 derajat
+ra_plot = (
+    (ra_sample + 180) % 360
+) - 180
+
+x = np.radians(ra_plot)
+y = np.radians(dec_sample)
+
+ax.scatter(
+    x,
+    y,
+    s=0.3,
+    alpha=0.35
+)
+
+ax.set_xlabel("Right Ascension")
+ax.set_ylabel("Declination")
+
+ax.set_title(
+    "Peta Persebaran Event Neutrino IceCube"
+)
+
+ax.grid(True)
+
+plt.tight_layout()
+
+plt.savefig(
+    FIGURE_DIR / "peta_langit.png",
+    dpi=200
+)
+
+plt.close()
+
+# ----------------------------------------------------------
+# 8. DISTRIBUSI RIGHT ASCENSION
+# ----------------------------------------------------------
+
+plt.figure(figsize=(8, 5))
+
+plt.hist(
+    ra_sample,
+    bins=36,
+    edgecolor="black"
+)
+
+plt.xlabel("Right Ascension (degree)")
+plt.ylabel("Jumlah Event Sampel")
+plt.title("Distribusi Right Ascension")
+plt.grid(alpha=0.3)
+
+plt.tight_layout()
+
+plt.savefig(
+    FIGURE_DIR / "distribusi_ra.png",
+    dpi=200
+)
+
+plt.close()
+
+# ----------------------------------------------------------
+# 9. RINGKASAN HASIL
+# ----------------------------------------------------------
+
+print("\n" + "=" * 60)
+print("TRANSFORMASI KOORDINAT SELESAI")
+print("=" * 60)
+
+print("Jumlah event:", len(energy))
+
+print("\nStatistik koordinat:")
+print("RA minimum :", np.min(ra_sample))
+print("RA maksimum:", np.max(ra_sample))
+
+print("Dec minimum :", np.min(dec_sample))
+print("Dec maksimum:", np.max(dec_sample))
+
+print("\nFile hasil:")
+print("- data/processed/events_transformed.csv")
+print("- results/figures/histogram_energi.png")
+print("- results/figures/histogram_sin_dec.png")
+print("- results/figures/peta_langit.png")
+print("- results/figures/distribusi_ra.png")
+
+print("\nSemua proses selesai.")
+
