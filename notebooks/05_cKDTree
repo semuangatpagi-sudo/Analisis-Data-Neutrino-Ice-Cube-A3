@@ -1,1 +1,206 @@
 
+# ==========================================================
+# PROYEK ANALISIS DATA NEUTRINO ICECUBE - KELOMPOK A3
+# 05. SPATIAL SEARCH MENGGUNAKAN cKDTree
+# ==========================================================
+
+import numpy as np
+import pandas as pd
+
+from pathlib import Path
+from scipy.spatial import cKDTree
+
+# ----------------------------------------------------------
+# 1. KONFIGURASI
+# ----------------------------------------------------------
+
+INPUT_FILE = Path(
+    "data/processed/events_transformed.csv"
+)
+
+OUTPUT_DIR = Path("results/tables")
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+# Parameter eksplorasi awal
+GRID_STEP_DEG = 5.0
+SEARCH_RADIUS_DEG = 1.0
+
+print("=" * 60)
+print("ANALISIS cKDTREE - ICECUBE A3")
+print("=" * 60)
+
+# ----------------------------------------------------------
+# 2. MEMBACA DATA
+# ----------------------------------------------------------
+
+if not INPUT_FILE.exists():
+    raise FileNotFoundError(
+        f"File tidak ditemukan: {INPUT_FILE}"
+    )
+
+df = pd.read_csv(
+    INPUT_FILE,
+    usecols=["l", "b"]
+)
+
+print("\nJumlah event awal:", len(df))
+
+# ----------------------------------------------------------
+# 3. VALIDASI KOORDINAT
+# ----------------------------------------------------------
+
+coordinates = df[["l", "b"]].to_numpy(
+    dtype=np.float64
+)
+
+valid = (
+    np.isfinite(coordinates).all(axis=1)
+    & (coordinates[:, 0] >= 0)
+    & (coordinates[:, 0] < 360)
+    & (coordinates[:, 1] >= -90)
+    & (coordinates[:, 1] <= 90)
+)
+
+coordinates = coordinates[valid]
+
+print("Event valid:", len(coordinates))
+print("Event tidak valid:", len(df) - len(coordinates))
+
+# ----------------------------------------------------------
+# 4. KONVERSI KOORDINAT KE KARTESIUS 3D
+# ----------------------------------------------------------
+
+longitude = np.radians(coordinates[:, 0])
+latitude = np.radians(coordinates[:, 1])
+
+x = np.cos(latitude) * np.cos(longitude)
+y = np.cos(latitude) * np.sin(longitude)
+z = np.sin(latitude)
+
+xyz = np.column_stack((x, y, z))
+
+print("\nKonversi koordinat selesai.")
+
+# ----------------------------------------------------------
+# 5. MEMBANGUN STRUKTUR cKDTREE
+# ----------------------------------------------------------
+
+print("\nMembangun struktur cKDTree...")
+
+tree = cKDTree(xyz)
+
+print("Struktur cKDTree berhasil dibangun.")
+print("Jumlah titik dalam tree:", tree.n)
+
+# ----------------------------------------------------------
+# 6. MEMBUAT GRID POSISI LANGIT
+# ----------------------------------------------------------
+
+grid_l = np.arange(
+    0,
+    360,
+    GRID_STEP_DEG
+)
+
+grid_b = np.arange(
+    -85,
+    90,
+    GRID_STEP_DEG
+)
+
+L, B = np.meshgrid(grid_l, grid_b)
+
+grid_longitude = np.radians(L.ravel())
+grid_latitude = np.radians(B.ravel())
+
+gx = np.cos(grid_latitude) * np.cos(grid_longitude)
+gy = np.cos(grid_latitude) * np.sin(grid_longitude)
+gz = np.sin(grid_latitude)
+
+grid_xyz = np.column_stack((gx, gy, gz))
+
+print("Jumlah titik grid:", len(grid_xyz))
+
+# ----------------------------------------------------------
+# 7. MENENTUKAN RADIUS PENCARIAN
+# ----------------------------------------------------------
+
+# Jarak chord pada bola satuan:
+# d = 2 sin(theta/2)
+
+radius_rad = np.radians(SEARCH_RADIUS_DEG)
+
+radius_chord = 2 * np.sin(radius_rad / 2)
+
+# ----------------------------------------------------------
+# 8. PENCARIAN EVENT DI SEKITAR GRID
+# ----------------------------------------------------------
+
+print("\nMelakukan pencarian tetangga terdekat...")
+
+event_counts = tree.query_ball_point(
+    grid_xyz,
+    r=radius_chord,
+    return_length=True
+)
+
+# ----------------------------------------------------------
+# 9. MENYUSUN HASIL PENCARIAN
+# ----------------------------------------------------------
+
+results = pd.DataFrame({
+    "galactic_l": L.ravel(),
+    "galactic_b": B.ravel(),
+    "jumlah_event": event_counts
+})
+
+results = results.sort_values(
+    by="jumlah_event",
+    ascending=False
+).reset_index(drop=True)
+
+# ----------------------------------------------------------
+# 10. MENYIMPAN HASIL
+# ----------------------------------------------------------
+
+output_file = (
+    OUTPUT_DIR / "ckdtree_event_counts.csv"
+)
+
+results.to_csv(
+    output_file,
+    index=False
+)
+
+# Menyimpan 20 posisi dengan jumlah event terbanyak
+top_results = results.head(20)
+
+top_results.to_csv(
+    OUTPUT_DIR / "top_20_candidate_positions.csv",
+    index=False
+)
+
+# ----------------------------------------------------------
+# 11. MENAMPILKAN RINGKASAN
+# ----------------------------------------------------------
+
+print("\n" + "=" * 60)
+print("HASIL ANALISIS cKDTREE")
+print("=" * 60)
+
+print("Jumlah event:", len(coordinates))
+print("Jumlah titik grid:", len(grid_xyz))
+print("Radius pencarian:", SEARCH_RADIUS_DEG, "derajat")
+
+print("\n20 posisi dengan jumlah event terbanyak:")
+print(top_results.to_string(index=False))
+
+print("\nStatistik jumlah event:")
+print(results["jumlah_event"].describe())
+
+print("\nFile hasil:")
+print("- results/tables/ckdtree_event_counts.csv")
+print("- results/tables/top_20_candidate_positions.csv")
+
+print("\nAnalisis cKDTree selesai.")
+
