@@ -1,1 +1,144 @@
 
+# ==========================================================
+# PROYEK ANALISIS DATA NEUTRINO ICECUBE - KELOMPOK A3
+# 02. DATA AUDIT
+# ==========================================================
+
+import numpy as np
+import pandas as pd
+from pathlib import Path
+
+# 1. Lokasi dataset
+DATA_DIR = Path("data/raw/events")
+
+# Jika folder events tidak tersedia, gunakan data/raw
+if not DATA_DIR.exists():
+    DATA_DIR = Path("data/raw")
+
+# 2. Definisi kolom berdasarkan contoh format panduan
+# WAJIB disesuaikan dengan README dataset.
+KOLOM = [
+    "mjd",
+    "log10E",
+    "ang_err",
+    "ra",
+    "dec",
+    "azi",
+    "zen"
+]
+
+print("=" * 60)
+print("AUDIT DATA NEUTRINO ICECUBE - A3")
+print("=" * 60)
+
+# 3. Membaca seluruh file event
+files = sorted([
+    f for f in DATA_DIR.rglob("*")
+    if f.is_file()
+    and f.suffix.lower() in [".csv", ".txt", ".dat"]
+])
+
+if not files:
+    raise FileNotFoundError("Tidak ditemukan file dataset.")
+
+frames = []
+
+for file in files:
+    print(f"Membaca: {file.name}")
+
+    df = pd.read_csv(
+        file,
+        sep=r"\s+",
+        comment="#",
+        header=None,
+        names=KOLOM
+    )
+
+    df["musim"] = file.stem
+    frames.append(df)
+
+# 4. Menggabungkan data
+ev = pd.concat(frames, ignore_index=True)
+
+print("\n--- INFORMASI DATASET ---")
+print("Jumlah file :", len(files))
+print("Jumlah event:", len(ev))
+print("Jumlah kolom:", len(ev.columns))
+
+# 5. Memeriksa struktur data
+print("\n--- STRUKTUR DATA ---")
+print(ev.info())
+
+# 6. Memeriksa nilai kosong
+print("\n--- MISSING VALUES ---")
+missing = ev.isna().sum()
+print(missing)
+
+# 7. Memeriksa data duplikat
+print("\n--- DUPLIKAT ---")
+duplicates = ev.duplicated(
+    subset=["mjd", "ra", "dec"]
+).sum()
+
+print("Jumlah duplikat:", duplicates)
+
+# 8. Statistik deskriptif
+print("\n--- STATISTIK DESKRIPTIF ---")
+print(ev.describe())
+
+# 9. Pemeriksaan rentang fisis
+print("\n--- PEMERIKSAAN RENTANG DATA ---")
+
+checks = {
+    "RA valid": ev["ra"].between(0, 360, inclusive="left"),
+    "Dec valid": ev["dec"].between(-90, 90),
+    "Angular Error positif": ev["ang_err"] > 0,
+    "Energi log valid": np.isfinite(ev["log10E"]),
+    "MJD valid": np.isfinite(ev["mjd"])
+}
+
+for name, condition in checks.items():
+    print(f"{name}: {(condition & ev[list(condition.index)].notna().all(axis=1) if False else condition).sum() if False else condition.sum()} / {len(ev)}")
+
+# 10. Memeriksa nilai non-finite
+print("\n--- NILAI NON-FINITE ---")
+numeric_cols = [
+    "mjd", "log10E", "ang_err",
+    "ra", "dec", "azi", "zen"
+]
+
+print(
+    ev[numeric_cols]
+    .replace([np.inf, -np.inf], np.nan)
+    .isna()
+    .sum()
+)
+
+# 11. Ringkasan per musim
+print("\n--- RINGKASAN PER MUSIM ---")
+
+summary = ev.groupby("musim").agg(
+    jumlah_event=("ra", "size"),
+    mjd_min=("mjd", "min"),
+    mjd_max=("mjd", "max"),
+    median_energi=("log10E", "median"),
+    median_ang_err=("ang_err", "median")
+)
+
+print(summary)
+
+# 12. Menyimpan hasil audit
+output_dir = Path("results/tables")
+output_dir.mkdir(parents=True, exist_ok=True)
+
+summary.to_csv(
+    output_dir / "audit_per_musim.csv"
+)
+
+missing.to_csv(
+    output_dir / "missing_values.csv"
+)
+
+print("\nAudit data selesai.")
+print("Hasil tersimpan di results/tables/")
+
