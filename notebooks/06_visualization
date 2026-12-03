@@ -1,1 +1,254 @@
 
+# ==========================================================
+# PROYEK ANALISIS DATA NEUTRINO ICECUBE - KELOMPOK A3
+# 06. VISUALISASI HASIL ANALISIS cKDTREE
+# ==========================================================
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+from pathlib import Path
+
+# ----------------------------------------------------------
+# 1. KONFIGURASI
+# ----------------------------------------------------------
+
+INPUT_FILE = Path(
+    "results/tables/ckdtree_event_counts.csv"
+)
+
+OUTPUT_DIR = Path("results/figures")
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+print("=" * 60)
+print("VISUALISASI DATA NEUTRINO ICECUBE A3")
+print("=" * 60)
+
+# ----------------------------------------------------------
+# 2. MEMBACA HASIL cKDTREE
+# ----------------------------------------------------------
+
+if not INPUT_FILE.exists():
+    raise FileNotFoundError(
+        f"File tidak ditemukan: {INPUT_FILE}"
+    )
+
+df = pd.read_csv(INPUT_FILE)
+
+required_columns = [
+    "galactic_l",
+    "galactic_b",
+    "jumlah_event"
+]
+
+for col in required_columns:
+    if col not in df.columns:
+        raise ValueError(
+            f"Kolom {col} tidak ditemukan."
+        )
+
+df = df.dropna(subset=required_columns)
+
+print("\nJumlah titik grid:", len(df))
+print("Jumlah event minimum:", df["jumlah_event"].min())
+print("Jumlah event maksimum:", df["jumlah_event"].max())
+
+# ----------------------------------------------------------
+# 3. VISUALISASI PETA DISTRIBUSI GALAKTIK
+# ----------------------------------------------------------
+
+print("\nMembuat peta distribusi galaktik...")
+
+# Mengubah longitude ke rentang -180 sampai 180 derajat
+longitude = (
+    (df["galactic_l"].to_numpy() + 180) % 360
+) - 180
+
+latitude = df["galactic_b"].to_numpy()
+counts = df["jumlah_event"].to_numpy()
+
+fig = plt.figure(figsize=(12, 7))
+
+ax = fig.add_subplot(
+    111,
+    projection="mollweide"
+)
+
+scatter = ax.scatter(
+    np.radians(longitude),
+    np.radians(latitude),
+    c=counts,
+    cmap="viridis",
+    s=35,
+    alpha=0.85
+)
+
+ax.set_title(
+    "Distribusi Event Neutrino pada Koordinat Galaktik",
+    pad=18
+)
+
+ax.set_xlabel("Bujur Galaktik (derajat)")
+ax.set_ylabel("Lintang Galaktik (derajat)")
+
+ax.grid(True)
+
+colorbar = plt.colorbar(
+    scatter,
+    ax=ax,
+    orientation="horizontal",
+    pad=0.09
+)
+
+colorbar.set_label("Jumlah Event")
+
+plt.tight_layout()
+
+plt.savefig(
+    OUTPUT_DIR / "peta_distribusi_galaktik.png",
+    dpi=200
+)
+
+plt.close()
+
+# ----------------------------------------------------------
+# 4. HISTOGRAM JUMLAH EVENT
+# ----------------------------------------------------------
+
+print("Membuat histogram jumlah event...")
+
+plt.figure(figsize=(9, 5))
+
+plt.hist(
+    counts,
+    bins=30,
+    edgecolor="black",
+    alpha=0.8
+)
+
+plt.xlabel("Jumlah Event")
+plt.ylabel("Frekuensi Titik Grid")
+
+plt.title(
+    "Distribusi Jumlah Event pada Titik Grid"
+)
+
+plt.grid(alpha=0.3)
+
+plt.tight_layout()
+
+plt.savefig(
+    OUTPUT_DIR / "histogram_jumlah_event.png",
+    dpi=200
+)
+
+plt.close()
+
+# ----------------------------------------------------------
+# 5. GRAFIK 20 KANDIDAT POSISI TERTINGGI
+# ----------------------------------------------------------
+
+print("Membuat grafik 20 kandidat posisi...")
+
+top20 = (
+    df.sort_values(
+        "jumlah_event",
+        ascending=False
+    )
+    .head(20)
+    .copy()
+)
+
+top20["posisi"] = (
+    "l=" + top20["galactic_l"].astype(str)
+    + ", b=" + top20["galactic_b"].astype(str)
+)
+
+top20 = top20.sort_values(
+    "jumlah_event",
+    ascending=True
+)
+
+plt.figure(figsize=(11, 8))
+
+plt.barh(
+    top20["posisi"],
+    top20["jumlah_event"],
+    edgecolor="black"
+)
+
+plt.xlabel("Jumlah Event")
+plt.ylabel("Posisi Galaktik")
+
+plt.title(
+    "20 Kandidat Posisi dengan Jumlah Event Tertinggi"
+)
+
+plt.grid(axis="x", alpha=0.3)
+
+plt.tight_layout()
+
+plt.savefig(
+    OUTPUT_DIR / "top20_kandidat_posisi.png",
+    dpi=200
+)
+
+plt.close()
+
+# ----------------------------------------------------------
+# 6. MENYIMPAN TABEL 20 KANDIDAT
+# ----------------------------------------------------------
+
+top20_output = Path(
+    "results/tables/top20_visualization.csv"
+)
+
+top20_output.parent.mkdir(
+    parents=True,
+    exist_ok=True
+)
+
+top20.to_csv(
+    top20_output,
+    index=False
+)
+
+# ----------------------------------------------------------
+# 7. RINGKASAN HASIL
+# ----------------------------------------------------------
+
+print("\n" + "=" * 60)
+print("RINGKASAN VISUALISASI")
+print("=" * 60)
+
+print("Jumlah titik grid:", len(df))
+
+print(
+    "Rata-rata jumlah event:",
+    round(df["jumlah_event"].mean(), 2)
+)
+
+print(
+    "Standar deviasi:",
+    round(df["jumlah_event"].std(), 2)
+)
+
+print("\n20 kandidat posisi tertinggi:")
+print(
+    top20[
+        ["galactic_l", "galactic_b", "jumlah_event"]
+    ].sort_values(
+        "jumlah_event",
+        ascending=False
+    ).to_string(index=False)
+)
+
+print("\nFile visualisasi tersimpan:")
+
+print("- peta_distribusi_galaktik.png")
+print("- histogram_jumlah_event.png")
+print("- top20_kandidat_posisi.png")
+print("- top20_visualization.csv")
+
+print("\nSemua proses visualisasi selesai.")
