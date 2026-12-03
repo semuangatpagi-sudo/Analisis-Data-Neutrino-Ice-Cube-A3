@@ -1,0 +1,65 @@
+
+# ==================================================
+# PROYEK ANALISIS DATA NEUTRINO ICECUBE - A3
+# 01. DATA LOADING DAN INSPEKSI AWAL
+# ==================================================
+
+import os
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+# 1. Menentukan lokasi dataset
+DATA_DIR = Path("data/raw")
+
+print("=" * 55)
+print("PEMERIKSAAN DATASET ICECUBE A3")
+print("=" * 55)
+
+# 2. Memastikan folder tersedia
+if not DATA_DIR.exists():
+    raise FileNotFoundError(
+        f"Folder dataset tidak ditemukan: {DATA_DIR}"
+    )
+
+# 3. Mencari seluruh file dataset
+files = sorted([
+    f for f in DATA_DIR.rglob("*")
+    if f.is_file()
+    and f.name != ".gitkeep"
+])
+
+print(f"\nJumlah file ditemukan: {len(files)}")
+
+# 4. Menampilkan nama dan ukuran file
+for i, file in enumerate(files, start=1):
+    size_mb = file.stat().st_size / (1024**2)
+
+    print(f"{i}. {file.name}")
+    print(f"   Lokasi  : {file}")
+    print(f"   Ukuran  : {size_mb:.3f} MB")
+
+# 5. Memeriksa beberapa baris awal file
+print("\n" + "=" * 55)
+print("PREVIEW DATASET")
+print("=" * 55)
+
+for file in files:
+    print(f"\nFile: {file.name}")
+
+    if file.suffix.lower() in [".csv", ".txt", ".dat"]:
+        try:
+            with open(file, "r", encoding="utf-8") as f:
+                for _ in range(5):
+                    line = f.readline()
+                    if not line:
+                        break
+                    print(line.rstrip())
+        except UnicodeDecodeError:
+            print("File tidak dapat dibaca sebagai teks UTF-8.")
+
+    else:
+        print("Format file perlu diperiksa lebih lanjut.")
+
+print("\nInspeksi awal selesai.")
