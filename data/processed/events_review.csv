@@ -1,0 +1,2 @@
+mjd,log10E,ang_err,ra,dec,azi,zen,musim,missing,non_finite,ra_invalid,dec_invalid,ang_err_invalid,duplikat
+57252.66453112,2.85,0.58,360.0,-0.381,295.725,89.713,IC86_V_exp,False,False,True,False,False,False
