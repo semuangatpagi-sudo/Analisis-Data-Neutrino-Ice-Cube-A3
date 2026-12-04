@@ -1,1 +1,352 @@
 
+import numpy as np
+import pandas as pd
+import time
+
+from pathlib import Path
+from scipy.spatial import cKDTree
+from scipy.optimize import minimize_scalar
+from scipy.stats import chi2
+
+
+# ==================================================
+# 1. MEMBACA DATASET
+# ==================================================
+
+input_path = Path("data/processed/background_data.csv")
+
+if not input_path.exists():
+    raise FileNotFoundError(
+        f"Dataset tidak ditemukan: {input_path}"
+    )
+
+df = pd.read_csv(input_path)
+
+ra = df["ra"].to_numpy(dtype=float)
+dec = df["dec"].to_numpy(dtype=float)
+sig_deg = df["ang_err"].to_numpy(dtype=float)
+
+N = len(df)
+
+print("Dataset berhasil dibaca.")
+print("Jumlah event:", N)
+
+
+# ==================================================
+# 2. MEMBANGUN BACKGROUND PDF
+# ==================================================
+
+def bangun_bkg_pdf(dec_deg, nbin=40):
+
+    sin_dec = np.sin(np.radians(dec_deg))
+
+    h, edges = np.histogram(
+        sin_dec,
+        bins=nbin,
+        range=(-1.0, 1.0),
+        density=True
+    )
+
+    if np.any(h <= 0):
+        raise ValueError(
+            "Terdapat bin background kosong."
+        )
+
+    def B(dec_query):
+
+        sin_query = np.sin(
+            np.radians(dec_query)
+        )
+
+        idx = np.clip(
+            np.digitize(sin_query, edges) - 1,
+            0,
+            nbin - 1
+        )
+
+        return h[idx] / (2.0 * np.pi)
+
+    return B
+
+
+B = bangun_bkg_pdf(dec)
+
+print("Background PDF berhasil dibangun.")
+
+
+# ==================================================
+# 3. MEMBANGUN VEKTOR SATUAN DAN CKDTREE
+# ==================================================
+
+def vektor(ra_deg, dec_deg):
+
+    ra_rad = np.radians(ra_deg)
+    dec_rad = np.radians(dec_deg)
+
+    return np.column_stack([
+        np.cos(dec_rad) * np.cos(ra_rad),
+        np.cos(dec_rad) * np.sin(ra_rad),
+        np.sin(dec_rad)
+    ])
+
+
+pohon = cKDTree(vektor(ra, dec))
+
+print("cKDTree berhasil dibangun.")
+
+
+# ==================================================
+# 4. FUNGSI JARAK SUDUT
+# ==================================================
+
+def angsep(ra1, dec1, ra2, dec2):
+
+    r1 = np.radians(ra1)
+    d1 = np.radians(dec1)
+
+    r2 = np.radians(ra2)
+    d2 = np.radians(dec2)
+
+    cos_psi = (
+        np.sin(d1) * np.sin(d2)
+        + np.cos(d1) * np.cos(d2)
+        * np.cos(r1 - r2)
+    )
+
+    return np.degrees(
+        np.arccos(np.clip(cos_psi, -1.0, 1.0))
+    )
+
+
+# ==================================================
+# 5. FUNGSI LIKELIHOOD UNTUK EVENT TERDEKAT
+# ==================================================
+
+def ts_lokal(
+    ra_dekat,
+    dec_dekat,
+    sig_dekat,
+    src_ra,
+    src_dec,
+    N_total,
+    B,
+    radius=5.0
+):
+
+    Nd = len(ra_dekat)
+
+    if Nd == 0:
+        return 0.0, 0.0
+
+    psi = angsep(
+        ra_dekat,
+        dec_dekat,
+        src_ra,
+        src_dec
+    )
+
+    sig = np.radians(sig_dekat)
+    psi_rad = np.radians(psi)
+
+    S = (
+        np.exp(
+            -(psi_rad ** 2) / (2.0 * sig ** 2)
+        )
+        / (2.0 * np.pi * sig ** 2)
+    )
+
+    B_event = B(dec_dekat)
+
+    rasio = S / B_event
+
+    def dlogL(ns):
+
+        x = ns / N_total
+
+        if x >= 1.0:
+            return -np.inf
+
+        return (
+            np.sum(
+                np.log1p(x * (rasio - 1.0))
+            )
+            + (N_total - Nd) * np.log1p(-x)
+        )
+
+    hasil = minimize_scalar(
+        lambda ns: -dlogL(ns),
+        bounds=(0.0, float(Nd)),
+        method="bounded"
+    )
+
+    ns_hat = hasil.x
+
+    ts = 2.0 * dlogL(ns_hat)
+
+    if ts < 1e-9:
+        return 0.0, 0.0
+
+    return float(ts), float(ns_hat)
+
+
+# ==================================================
+# 6. MENENTUKAN GRID LANGIT
+# ==================================================
+
+GRID_STEP = 5.0
+RADIUS_DEG = 5.0
+
+ra_grid = np.arange(0.0, 360.0, GRID_STEP)
+
+dec_grid = np.arange(
+    -85.0,
+    85.0 + GRID_STEP,
+    GRID_STEP
+)
+
+print("\nGRID PEMINDAIAN")
+print("==============================")
+print("Langkah grid:", GRID_STEP, "derajat")
+print("Jumlah RA:", len(ra_grid))
+print("Jumlah Dec:", len(dec_grid))
+
+
+# ==================================================
+# 7. MELAKUKAN ALL-SKY SCAN
+# ==================================================
+
+r_chord = 2.0 * np.sin(
+    np.radians(RADIUS_DEG) / 2.0
+)
+
+hasil_scan = []
+
+waktu_mulai = time.time()
+
+jumlah_titik = len(ra_grid) * len(dec_grid)
+counter = 0
+
+for dec0 in dec_grid:
+
+    for ra0 in ra_grid:
+
+        titik = vektor(
+            np.array([ra0]),
+            np.array([dec0])
+        )[0]
+
+        idx = pohon.query_ball_point(
+            titik,
+            r=r_chord
+        )
+
+        if len(idx) == 0:
+            ts, ns_hat = 0.0, 0.0
+
+        else:
+
+            ts, ns_hat = ts_lokal(
+                ra[idx],
+                dec[idx],
+                sig_deg[idx],
+                ra0,
+                dec0,
+                N,
+                B,
+                RADIUS_DEG
+            )
+
+        # Perkiraan p-value lokal menggunakan
+        # pendekatan chi-square campuran.
+        if ts <= 0:
+            p_local = 1.0
+
+        else:
+            p_local = max(
+                0.5 * chi2.sf(ts, df=1),
+                1e-300
+            )
+
+        hasil_scan.append({
+            "ra": ra0,
+            "dec": dec0,
+            "ts": ts,
+            "ns_hat": ns_hat,
+            "p_local_approx": p_local
+        })
+
+        counter += 1
+
+    if counter % max(len(ra_grid) * 5, 1) == 0:
+        print(
+            "Titik selesai:",
+            counter,
+            "/",
+            jumlah_titik
+        )
+
+
+waktu_selesai = time.time() - waktu_mulai
+
+
+# ==================================================
+# 8. MENYIMPAN HASIL ALL-SKY SCAN
+# ==================================================
+
+hasil_df = pd.DataFrame(hasil_scan)
+
+output_path = Path(
+    "results/tables/all_sky_scan.csv"
+)
+
+output_path.parent.mkdir(
+    parents=True,
+    exist_ok=True
+)
+
+hasil_df.to_csv(
+    output_path,
+    index=False
+)
+
+
+# ==================================================
+# 9. MENGAMBIL LIMA HOTSPOT TERATAS
+# ==================================================
+
+hotspot = hasil_df.sort_values(
+    "ts",
+    ascending=False
+).head(5)
+
+hotspot_path = Path(
+    "results/tables/top_5_hotspots.csv"
+)
+
+hotspot.to_csv(
+    hotspot_path,
+    index=False
+)
+
+
+# ==================================================
+# 10. RINGKASAN HASIL
+# ==================================================
+
+print("\nHASIL ALL-SKY SCAN")
+print("==============================")
+
+print("Jumlah titik grid:", jumlah_titik)
+print("Waktu pemindaian:", round(waktu_selesai, 2), "detik")
+
+print("\nLIMA HOTSPOT TERATAS:")
+print(
+    hotspot.to_string(index=False)
+)
+
+print("\nFile hasil:")
+print(output_path)
+print(hotspot_path)
+
+print("\nStatus: ALL-SKY SCAN BERHASIL")
+
