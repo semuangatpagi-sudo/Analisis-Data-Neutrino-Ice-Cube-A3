@@ -1,1 +1,154 @@
 
+import pandas as pd
+import random
+from pathlib import Path
+
+# ==================================================
+# 1. MEMBACA DATA BACKGROUND
+# ==================================================
+
+input_path = Path("data/processed/background_data.csv")
+
+if not input_path.exists():
+    raise FileNotFoundError(
+        f"Dataset tidak ditemukan: {input_path}"
+    )
+
+df = pd.read_csv(input_path)
+
+print("DATA BACKGROUND")
+print("==============================")
+print("Jumlah event awal:", len(df))
+print("Kolom dataset:", df.columns.tolist())
+
+
+# ==================================================
+# 2. VALIDASI DATA
+# ==================================================
+
+kolom_wajib = [
+    "ra",
+    "dec",
+    "ang_err",
+    "log10E",
+    "mjd"
+]
+
+for kolom in kolom_wajib:
+    if kolom not in df.columns:
+        raise ValueError(
+            f"Kolom {kolom} tidak ditemukan!"
+        )
+
+if df[kolom_wajib].isnull().any().any():
+    raise ValueError(
+        "Dataset memiliki missing value!"
+    )
+
+if not df["ra"].between(0, 360).all():
+    raise ValueError(
+        "Terdapat nilai RA di luar rentang 0-360 derajat!"
+    )
+
+print("\nValidasi data berhasil.")
+
+
+# ==================================================
+# 3. PROSES RA SCRAMBLING
+# ==================================================
+
+random_seed = 42
+rng = random.Random(random_seed)
+
+df_scrambled = df.copy()
+
+# Mengacak urutan nilai RA
+ra_values = df["ra"].tolist()
+rng.shuffle(ra_values)
+
+# Mengganti RA dengan hasil pengacakan
+df_scrambled["ra"] = ra_values
+
+print("\nPROSES RA SCRAMBLING")
+print("==============================")
+print("Random seed:", random_seed)
+print("RA berhasil diacak.")
+
+
+# ==================================================
+# 4. VALIDASI HASIL SCRAMBLING
+# ==================================================
+
+print("\nVALIDASI HASIL")
+print("==============================")
+
+print("Jumlah event awal:", len(df))
+print("Jumlah event hasil:", len(df_scrambled))
+
+print(
+    "Rentang RA hasil:",
+    df_scrambled["ra"].min(),
+    "-",
+    df_scrambled["ra"].max()
+)
+
+# Memastikan variabel selain RA tidak berubah
+kolom_tetap = [
+    "dec",
+    "ang_err",
+    "log10E",
+    "mjd"
+]
+
+for kolom in kolom_tetap:
+    if not df_scrambled[kolom].equals(df[kolom]):
+        raise ValueError(
+            f"Kolom {kolom} mengalami perubahan!"
+        )
+
+# Memastikan seluruh nilai RA tetap sama secara distribusi
+if sorted(ra_values) != sorted(df["ra"].tolist()):
+    raise ValueError(
+        "Distribusi nilai RA berubah!"
+    )
+
+print("Jumlah event tetap.")
+print("Distribusi RA tetap dipertahankan.")
+print("Variabel selain RA tidak berubah.")
+
+
+# ==================================================
+# 5. MENYIMPAN DATASET HASIL SCRAMBLING
+# ==================================================
+
+output_path = Path(
+    "data/processed/background_scrambled.csv"
+)
+
+output_path.parent.mkdir(
+    parents=True,
+    exist_ok=True
+)
+
+df_scrambled.to_csv(
+    output_path,
+    index=False
+)
+
+print("\nPENYIMPANAN DATA")
+print("==============================")
+print("Dataset RA scrambling berhasil disimpan.")
+print("Jumlah event:", len(df_scrambled))
+print("Lokasi:", output_path)
+
+
+# ==================================================
+# 6. RINGKASAN HASIL
+# ==================================================
+
+print("\nRINGKASAN")
+print("==============================")
+print("Jumlah data:", len(df_scrambled))
+print("Jumlah kolom:", len(df_scrambled.columns))
+print("Random seed:", random_seed)
+print("Status: BERHASIL")
