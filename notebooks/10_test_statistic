@@ -1,1 +1,105 @@
 
+import runpy
+from pathlib import Path
+import pandas as pd
+
+# ==================================================
+# 1. MEMUAT FUNGSI LIKELIHOOD DARI FILE 9
+# ==================================================
+
+file_likelihood = Path("notebooks/09_likelihood")
+
+if not file_likelihood.exists():
+    raise FileNotFoundError(
+        "File 09_likelihood tidak ditemukan!"
+    )
+
+hasil_file9 = runpy.run_path(str(file_likelihood))
+
+ts_spasial = hasil_file9["ts_spasial"]
+B = hasil_file9["B"]
+
+print("Fungsi likelihood berhasil dimuat.")
+
+
+# ==================================================
+# 2. MEMBACA DATA OBSERVASI
+# ==================================================
+
+input_path = Path("data/processed/background_data.csv")
+
+if not input_path.exists():
+    raise FileNotFoundError(
+        f"Dataset tidak ditemukan: {input_path}"
+    )
+
+df = pd.read_csv(input_path)
+
+kolom_wajib = ["ra", "dec", "ang_err"]
+
+if not all(k in df.columns for k in kolom_wajib):
+    raise ValueError("Kolom data tidak lengkap!")
+
+print("Jumlah event:", len(df))
+
+
+# ==================================================
+# 3. MENENTUKAN POSISI SUMBER
+# ==================================================
+
+# Koordinat berikut hanya untuk pengujian.
+# Ganti dengan koordinat sumber yang disepakati kelompok.
+
+RA_SUMBER = 40.0
+DEC_SUMBER = -20.0
+
+print("\nPosisi sumber pengujian")
+print("RA :", RA_SUMBER, "derajat")
+print("Dec:", DEC_SUMBER, "derajat")
+
+
+# ==================================================
+# 4. MENGHITUNG TEST STATISTIC
+# ==================================================
+
+ts_observasi, ns_hat = ts_spasial(
+    df["ra"].to_numpy(),
+    df["dec"].to_numpy(),
+    df["ang_err"].to_numpy(),
+    RA_SUMBER,
+    DEC_SUMBER,
+    B
+)
+
+print("\nHASIL TEST STATISTIC")
+print("==============================")
+print("Estimasi jumlah sinyal (ns):", ns_hat)
+print("Test Statistic (TS):", ts_observasi)
+
+
+# ==================================================
+# 5. MENYIMPAN HASIL
+# ==================================================
+
+output_path = Path(
+    "results/tables/test_statistic.csv"
+)
+
+output_path.parent.mkdir(
+    parents=True,
+    exist_ok=True
+)
+
+hasil = pd.DataFrame({
+    "ra_sumber": [RA_SUMBER],
+    "dec_sumber": [DEC_SUMBER],
+    "ns_hat": [ns_hat],
+    "TS": [ts_observasi]
+})
+
+hasil.to_csv(output_path, index=False)
+
+print("\nHasil TS berhasil disimpan.")
+print("Lokasi:", output_path)
+print("Status: BERHASIL")
+
