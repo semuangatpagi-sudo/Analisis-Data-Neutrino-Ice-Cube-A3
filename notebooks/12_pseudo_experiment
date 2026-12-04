@@ -1,1 +1,404 @@
 
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import time
+
+from pathlib import Path
+from scipy.spatial import cKDTree
+from scipy.optimize import minimize_scalar
+
+
+# ==================================================
+# 1. PENGATURAN
+# ==================================================
+
+M = 1
+RANDOM_SEED = 2026
+
+GRID_STEP = 5.0
+RADIUS_DEG = 5.0
+
+rng = np.random.default_rng(RANDOM_SEED)
+
+print("PSEUDO EXPERIMENT")
+print("==============================")
+
+
+# ==================================================
+# 2. MEMBACA DATASET
+# ==================================================
+
+input_path = Path(
+    "data/processed/background_data.csv"
+)
+
+observed_path = Path(
+    "results/tables/all_sky_scan.csv"
+)
+
+if not input_path.exists():
+    raise FileNotFoundError(input_path)
+
+if not observed_path.exists():
+    raise FileNotFoundError(observed_path)
+
+df = pd.read_csv(input_path)
+observed = pd.read_csv(observed_path)
+
+ra = df["ra"].to_numpy(dtype=float)
+dec = df["dec"].to_numpy(dtype=float)
+sig_deg = df["ang_err"].to_numpy(dtype=float)
+
+N = len(df)
+
+TS_OBS = float(observed["ts"].max())
+
+print("Jumlah event:", N)
+print("TS maksimum observasi:", TS_OBS)
+
+
+# ==================================================
+# 3. MEMBANGUN BACKGROUND PDF
+# ==================================================
+
+def bangun_bkg_pdf(dec_deg, nbin=40):
+
+    sin_dec = np.sin(np.radians(dec_deg))
+
+    h, edges = np.histogram(
+        sin_dec,
+        bins=nbin,
+        range=(-1.0, 1.0),
+        density=True
+    )
+
+    if np.any(h <= 0):
+        raise ValueError(
+            "Terdapat bin background kosong."
+        )
+
+    def B(dec_query):
+
+        sin_query = np.sin(
+            np.radians(dec_query)
+        )
+
+        idx = np.clip(
+            np.digitize(sin_query, edges) - 1,
+            0,
+            nbin - 1
+        )
+
+        return h[idx] / (2.0 * np.pi)
+
+    return B
+
+
+B = bangun_bkg_pdf(dec)
+
+
+# ==================================================
+# 4. FUNGSI VEKTOR SATUAN
+# ==================================================
+
+def vektor(ra_deg, dec_deg):
+
+    ra_rad = np.radians(ra_deg)
+    dec_rad = np.radians(dec_deg)
+
+    return np.column_stack([
+        np.cos(dec_rad) * np.cos(ra_rad),
+        np.cos(dec_rad) * np.sin(ra_rad),
+        np.sin(dec_rad)
+    ])
+
+
+# ==================================================
+# 5. FUNGSI TS LOKAL
+# ==================================================
+
+def hitung_ts_lokal(
+    idx,
+    ra_data,
+    dec_data,
+    sig_data,
+    ra0,
+    dec0
+):
+
+    if len(idx) == 0:
+        return 0.0
+
+    ra_event = ra_data[idx]
+    dec_event = dec_data[idx]
+    sig_event = sig_data[idx]
+
+    r1 = np.radians(ra_event)
+    d1 = np.radians(dec_event)
+
+    r2 = np.radians(ra0)
+    d2 = np.radians(dec0)
+
+    cos_psi = (
+        np.sin(d1) * np.sin(d2)
+        + np.cos(d1) * np.cos(d2)
+        * np.cos(r1 - r2)
+    )
+
+    psi = np.arccos(
+        np.clip(cos_psi, -1.0, 1.0)
+    )
+
+    sig = np.radians(sig_event)
+
+    if np.any(sig <= 0):
+        raise ValueError(
+            "Angular error harus positif."
+        )
+
+    S = (
+        np.exp(
+            -(psi ** 2) / (2.0 * sig ** 2)
+        )
+        / (2.0 * np.pi * sig ** 2)
+    )
+
+    B_event = B(dec_event)
+
+    rasio = S / B_event
+
+    Nd = len(idx)
+
+    def dlogL(ns):
+
+        x = ns / N
+
+        if x >= 1.0:
+            return -np.inf
+
+        return (
+            np.sum(
+                np.log1p(x * (rasio - 1.0))
+            )
+            + (N - Nd) * np.log1p(-x)
+        )
+
+    hasil = minimize_scalar(
+        lambda ns: -dlogL(ns),
+        bounds=(0.0, float(Nd)),
+        method="bounded"
+    )
+
+    # Mempertimbangkan batas ns = 0
+    nilai_maks = max(
+        0.0,
+        dlogL(hasil.x)
+    )
+
+    return max(0.0, 2.0 * nilai_maks)
+
+
+# ==================================================
+# 6. FUNGSI ALL-SKY SCAN
+# ==================================================
+
+def scan_ts_maksimum(ra_data):
+
+    pohon = cKDTree(
+        vektor(ra_data, dec)
+    )
+
+    ra_grid = np.arange(
+        0.0, 360.0, GRID_STEP
+    )
+
+    dec_grid = np.arange(
+        -85.0,
+        85.0 + GRID_STEP,
+        GRID_STEP
+    )
+
+    r_chord = 2.0 * np.sin(
+        np.radians(RADIUS_DEG) / 2.0
+    )
+
+    jumlah_titik = (
+        len(ra_grid) * len(dec_grid)
+    )
+
+    ts_maks = 0.0
+    counter = 0
+
+    for dec0 in dec_grid:
+
+        for ra0 in ra_grid:
+
+            titik = vektor(
+                np.array([ra0]),
+                np.array([dec0])
+            )[0]
+
+            idx = pohon.query_ball_point(
+                titik,
+                r=r_chord
+            )
+
+            ts = hitung_ts_lokal(
+                idx,
+                ra_data,
+                dec,
+                sig_deg,
+                ra0,
+                dec0
+            )
+
+            ts_maks = max(ts_maks, ts)
+
+            counter += 1
+
+        print(
+            f"Pemindaian: {counter}/{jumlah_titik} titik"
+        )
+
+    return ts_maks
+
+
+# ==================================================
+# 7. PSEUDO EXPERIMENT
+# ==================================================
+
+hasil_pseudo = []
+
+waktu_mulai = time.time()
+
+for i in range(M):
+
+    print(
+        f"\nMemulai eksperimen {i + 1}/{M}"
+    )
+
+    # Mengacak RA dengan tetap mempertahankan
+    # pasangan Dec dan angular error setiap event.
+
+    ra_scrambled = rng.permutation(ra)
+
+    ts_max = scan_ts_maksimum(
+        ra_scrambled
+    )
+
+    hasil_pseudo.append({
+        "experiment": i + 1,
+        "TS_max": ts_max
+    })
+
+    print(
+        f"TS maksimum eksperimen: {ts_max:.6f}"
+    )
+
+
+waktu_total = time.time() - waktu_mulai
+
+
+# ==================================================
+# 8. MENYIMPAN HASIL
+# ==================================================
+
+hasil_df = pd.DataFrame(hasil_pseudo)
+
+output_dir = Path("results/tables")
+output_dir.mkdir(
+    parents=True,
+    exist_ok=True
+)
+
+hasil_df.to_csv(
+    output_dir / "pseudo_experiment_ts.csv",
+    index=False
+)
+
+
+# ==================================================
+# 9. RINGKASAN P-VALUE
+# ==================================================
+
+k = int(
+    (hasil_df["TS_max"] >= TS_OBS).sum()
+)
+
+p_post = (k + 1) / (M + 1)
+
+summary = pd.DataFrame({
+    "M": [M],
+    "k": [k],
+    "TS_observasi": [TS_OBS],
+    "p_post_trial": [p_post],
+    "waktu_detik": [waktu_total]
+})
+
+summary.to_csv(
+    output_dir / "post_trial_summary.csv",
+    index=False
+)
+
+
+# ==================================================
+# 10. HISTOGRAM
+# ==================================================
+
+plt.figure(figsize=(8, 5))
+
+plt.hist(
+    hasil_df["TS_max"],
+    bins="auto",
+    edgecolor="black"
+)
+
+plt.axvline(
+    TS_OBS,
+    linestyle="--",
+    label=f"TS observasi = {TS_OBS:.3f}"
+)
+
+plt.xlabel("TS maksimum")
+plt.ylabel("Frekuensi")
+plt.title("Pseudo-Experiment")
+plt.legend()
+plt.tight_layout()
+
+gambar_path = Path(
+    "results/figures/pseudo_experiment_histogram.png"
+)
+
+gambar_path.parent.mkdir(
+    parents=True,
+    exist_ok=True
+)
+
+plt.savefig(
+    gambar_path,
+    dpi=300
+)
+
+plt.close()
+
+
+# ==================================================
+# 11. HASIL AKHIR
+# ==================================================
+
+print("\nHASIL PSEUDO-EXPERIMENT")
+print("==============================")
+
+print("Jumlah eksperimen:", M)
+print("Jumlah TS >= TS observasi:", k)
+print("TS observasi:", TS_OBS)
+print("P-value perkiraan:", p_post)
+print("Waktu komputasi:", round(waktu_total, 2), "detik")
+
+print("\nFile berhasil disimpan:")
+print("results/tables/pseudo_experiment_ts.csv")
+print("results/tables/post_trial_summary.csv")
+print("results/figures/pseudo_experiment_histogram.png")
+
+print("\nSTATUS: PSEUDO-EXPERIMENT SELESAI")
