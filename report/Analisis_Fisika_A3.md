@@ -24,14 +24,14 @@ Pada setiap titik koordinat, dilakukan perhitungan TS untuk mengevaluasi kecocok
 
 Secara umum, TS didefinisikan sebagai:
 
-\[
+$$
 TS = 2\ln\left(\frac{\mathcal{L}_{s+b}}{\mathcal{L}_{b}}\right)
-\]
+$$
 
 dengan:
 
-- \(\mathcal{L}_{s+b}\) adalah likelihood untuk model sinyal dan latar belakang.
-- \(\mathcal{L}_{b}\) adalah likelihood untuk model latar belakang saja.
+- $\mathcal{L}_{s+b}$ adalah likelihood untuk model sinyal dan latar belakang.
+- $\mathcal{L}_{b}$ adalah likelihood untuk model latar belakang saja.
 
 Hasil perhitungan pada seluruh titik disimpan dalam tabel `all_sky_scan.csv`, kemudian digunakan untuk membuat peta distribusi TS seluruh langit.
 
@@ -43,38 +43,38 @@ Parameter yang digunakan meliputi:
 
 - RA dan Dec sebagai posisi hotspot.
 - TS sebagai ukuran perbandingan kecocokan model.
-- \(n_s\) sebagai estimasi jumlah sinyal terbaik (*best-fit signal events*).
+- $n_s$ sebagai estimasi jumlah sinyal terbaik (*best-fit signal events*).
 
-Nilai \(n_s\) merupakan parameter hasil pencocokan model dan tidak secara langsung menunjukkan jumlah neutrino astrofisika yang telah terkonfirmasi.
+Nilai $n_s$ merupakan parameter hasil pencocokan model dan tidak secara langsung menunjukkan jumlah neutrino astrofisika yang telah terkonfirmasi.
 
 #### 2.3 Perhitungan Jarak Sudut terhadap NGC 1068
 
 Koordinat NGC 1068 yang digunakan sebagai acuan adalah:
 
-\[
-RA = 40,6696^\circ
-\]
+$$
+RA = 40.6696^\circ
+$$
 
-\[
-Dec = -0,0133^\circ
-\]
+$$
+Dec = -0.0133^\circ
+$$
 
 Perbandingan posisi hotspot dilakukan menggunakan jarak sudut (*angular separation*) pada bola langit. Perhitungan ini mempertimbangkan kelengkungan permukaan bola langit sehingga lebih tepat dibandingkan selisih RA dan Dec secara langsung.
 
 Persamaan jarak sudut yang digunakan adalah:
 
-\[
+$$
 \cos\theta =
 \sin\delta_1\sin\delta_2+
 \cos\delta_1\cos\delta_2
 \cos(\alpha_1-\alpha_2)
-\]
+$$
 
 dengan:
 
-- \(\theta\) adalah jarak sudut antara dua posisi.
-- \(\alpha_1,\alpha_2\) adalah koordinat RA.
-- \(\delta_1,\delta_2\) adalah koordinat Dec.
+- $\theta$ adalah jarak sudut antara dua posisi.
+- $\alpha_1$ dan $\alpha_2$ adalah koordinat RA.
+- $\delta_1$ dan $\delta_2$ adalah koordinat Dec.
 
 Hasil perhitungan dinyatakan dalam derajat.
 
@@ -84,7 +84,7 @@ Hasil perhitungan dinyatakan dalam derajat.
 
 Berdasarkan hasil *all-sky scan*, diperoleh lima hotspot dengan nilai TS tertinggi sebagai berikut.
 
-| Peringkat | RA (°) | Dec (°) | TS | \(n_s\) |
+| Peringkat | RA (°) | Dec (°) | TS | $n_s$ |
 |---|---:|---:|---:|---:|
 | 1 | 335 | 0 | 12,689 | 40,907 |
 | 2 | 75 | −75 | 12,364 | 19,612 |
@@ -112,7 +112,7 @@ Dengan demikian, hasil pemindaian menunjukkan adanya kandidat hotspot pada belah
 
 **Gambar 1.** Peta distribusi TS seluruh langit hasil pemindaian A3.
 
-*[Masukkan gambar peta TS seluruh langit di sini]*
+![Peta TS seluruh langit A3](../results/figures/peta_ts_top5_ngc1068.png)
 
 #### 3.3 Perbandingan Hotspot dengan Posisi NGC 1068
 
@@ -132,7 +132,7 @@ Hasil perhitungan menunjukkan bahwa hotspot dengan TS tertinggi tidak merupakan 
 
 Sementara itu, hotspot peringkat ketiga merupakan posisi yang paling dekat dengan NGC 1068, dengan jarak sudut sekitar 25,022°. Meskipun demikian, jarak tersebut masih cukup besar sehingga kedua posisi belum dapat dianggap berimpit secara spasial.
 
-Pemeriksaan juga dilakukan pada titik grid yang paling dekat dengan koordinat NGC 1068, yaitu RA = 40° dan Dec = 0°. Berdasarkan hasil pemindaian, titik tersebut memiliki nilai TS sebesar 0,988, estimasi jumlah sinyal \(n_s = 11,158\), dan nilai pendekatan probabilitas lokal sebesar 0,160.
+Pemeriksaan juga dilakukan pada titik grid yang paling dekat dengan koordinat NGC 1068, yaitu RA = 40° dan Dec = 0°. Berdasarkan hasil pemindaian, titik tersebut memiliki nilai TS sebesar 0,988, estimasi jumlah sinyal $n_s = 11,158$, dan nilai pendekatan probabilitas lokal sebesar 0,160.
 
 Nilai TS pada titik tersebut lebih rendah dibandingkan lima hotspot tertinggi. Hasil ini menunjukkan bahwa posisi grid terdekat dengan NGC 1068 tidak menghasilkan nilai TS yang dominan dalam pemindaian kelompok A3.
 
@@ -164,7 +164,7 @@ Pada analisis kelompok A3, terdapat 2.520 titik pemindaian. Oleh karena itu, nil
 
 Perhitungan signifikansi post-trial dilakukan melalui metode *pseudo-experiment*. Dalam metode ini, data diacak dengan mempertahankan karakteristik tertentu, kemudian seluruh proses pemindaian diulangi untuk memperoleh nilai TS maksimum dari setiap realisasi.
 
-Namun, implementasi awal kelompok A3 baru menggunakan satu pseudo-experiment (\(M=1\)). Jumlah tersebut belum memadai untuk menghasilkan estimasi probabilitas post-trial yang stabil dan dapat diandalkan.
+Namun, implementasi awal kelompok A3 baru menggunakan satu pseudo-experiment ($M = 1$). Jumlah tersebut belum memadai untuk menghasilkan estimasi probabilitas post-trial yang stabil dan dapat diandalkan.
 
 Dengan demikian, signifikansi global dari hotspot tertinggi belum dapat ditentukan secara meyakinkan berdasarkan hasil simulasi awal. Nilai TS maksimum yang diperoleh juga tidak boleh langsung dikonversi menjadi signifikansi dalam satuan sigma tanpa mempertimbangkan distribusi statistik dan koreksi trial.
 
@@ -194,7 +194,7 @@ Beberapa keterbatasan yang perlu diperhatikan dalam interpretasi hasil kelompok 
 
 2. **Penggunaan model likelihood.** Hasil TS sangat bergantung pada implementasi fungsi likelihood, distribusi latar belakang, serta penggunaan informasi posisi dan galat sudut setiap event. Perbedaan implementasi dapat menghasilkan perbedaan nilai TS.
 
-3. **Respons detektor terbinning.** Respons instrumen yang dirilis dalam bentuk binning mengurangi informasi mengenai perubahan respons detektor secara lebih rinci terhadap deklinasi dan energi.
+3. **Respons detektor terbinning.** Penggunaan respons instrumen dalam bentuk binning dapat membatasi ketelitian representasi perubahan respons detektor terhadap deklinasi dan energi. Besarnya pengaruh terhadap hasil A3 belum dikuantifikasi secara khusus.
 
 4. **Jumlah pseudo-experiment.** Simulasi awal hanya menggunakan satu pseudo-experiment. Jumlah tersebut belum cukup untuk memperoleh estimasi signifikansi post-trial yang dapat diandalkan.
 
