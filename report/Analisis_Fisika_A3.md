@@ -92,58 +92,29 @@ Sebagai contoh, jarak sudut antara hotspot pertama (RA = 335°, Dec = 0°) dan N
 Perhitungan yang sama dilakukan terhadap seluruh lima hotspot untuk mengetahui kandidat yang memiliki jarak sudut paling dekat dengan NGC 1068.
 
 
+
 ### 2.4. Analisis Likelihood dan Test Statistic
 
-Nilai TS digunakan untuk mengukur perbandingan kecocokan antara model signal + background dan model background saja. Berdasarkan definisi TS:
+Nilai TS digunakan untuk mengukur perbandingan kecocokan antara model signal + background dan model background saja. Berdasarkan definisi TS, persamaan yang digunakan adalah $TS = 2\ln\left(\frac{\mathcal{L}_{s+b}}{\mathcal{L}_{b}}\right)$.
 
-$$
-TS = 2\ln\left(\frac{\mathcal{L}_{s+b}}{\mathcal{L}_{b}}\right)
-$$
-
-Persamaan tersebut dapat dituliskan kembali menjadi:
-
-$$
-\Delta\ln\mathcal{L} = \frac{TS}{2}
-$$
-
-dengan:
-
-$$
-\Delta\ln\mathcal{L}
-=
-\ln\mathcal{L}_{s+b}
--
-\ln\mathcal{L}_{b}
-$$
+Persamaan tersebut dapat dituliskan kembali menjadi $\Delta\ln\mathcal{L} = \frac{TS}{2}$, dengan $\Delta\ln\mathcal{L} = \ln\mathcal{L}_{s+b} - \ln\mathcal{L}_{b}$.
 
 Untuk hotspot dengan nilai TS tertinggi sebesar 12.689, diperoleh:
 
-$$
-\Delta\ln\mathcal{L}
-=
-\frac{12.689}{2}
-=
-6.3445
-$$
+$\Delta\ln\mathcal{L} = \frac{12.689}{2} = 6.3445$
 
 Rasio likelihood dapat diturunkan dari hubungan tersebut:
 
-$$
-\frac{\mathcal{L}_{s+b}}{\mathcal{L}_{b}}
-=
-e^{6.3445}
-$$
+$\frac{\mathcal{L}_{s+b}}{\mathcal{L}_{b}} = e^{6.3445}$
 
-Sehingga:
+Sehingga diperoleh:
 
-$$
-\frac{\mathcal{L}_{s+b}}{\mathcal{L}_{b}}
-\approx 569.35
-$$
+$\frac{\mathcal{L}_{s+b}}{\mathcal{L}_{b}} \approx 569.35$
 
 Hasil tersebut menunjukkan bahwa berdasarkan nilai TS yang diperoleh, likelihood maksimum model signal + background secara matematis memiliki rasio sekitar 569.35 terhadap likelihood model background saja pada posisi hotspot pertama.
 
 Perhitungan ini merupakan transformasi matematis dari nilai TS yang telah diperoleh melalui program, bukan penghitungan ulang nilai likelihood secara independen. Nilai likelihood absolut masing-masing model tidak dapat ditentukan hanya dari nilai TS tanpa informasi tambahan mengenai hasil fungsi likelihood.
+
 ### 2.5. Evaluasi Signifikansi Statistik
 
 Nilai TS yang diperoleh dari pemindaian seluruh langit merupakan ukuran kecocokan model pada setiap posisi pengamatan. Akan tetapi, karena pemindaian dilakukan pada 2.520 titik, terdapat kemungkinan bahwa salah satu titik menghasilkan nilai TS tinggi akibat fluktuasi statistik background.
