@@ -133,6 +133,8 @@ $$
 e^{6.3445}
 $$
 
+Sehingga:
+
 $$
 \frac{\mathcal{L}_{s+b}}{\mathcal{L}_{b}}
 \approx 569.35
@@ -144,7 +146,7 @@ Perhitungan ini merupakan transformasi matematis dari nilai TS yang telah dipero
 
 ### 2.5. Evaluasi Signifikansi Statistik
 
-Nilai TS yang diperoleh dari pemindaian seluruh langit merupakan signifikansi lokal untuk setiap posisi pengamatan. Akan tetapi, karena pemindaian dilakukan pada 2.520 titik, terdapat kemungkinan bahwa salah satu titik menghasilkan nilai TS tinggi akibat fluktuasi statistik background.
+Nilai TS yang diperoleh dari pemindaian seluruh langit merupakan ukuran kecocokan model pada setiap posisi pengamatan. Akan tetapi, karena pemindaian dilakukan pada 2.520 titik, terdapat kemungkinan bahwa salah satu titik menghasilkan nilai TS tinggi akibat fluktuasi statistik background.
 
 Oleh karena itu, signifikansi lokal perlu dibedakan dari signifikansi global atau *post-trial significance*. Signifikansi global mempertimbangkan peluang memperoleh nilai TS maksimum yang sama atau lebih tinggi ketika seluruh proses pemindaian dilakukan pada data yang tidak mengandung sinyal sumber.
 
