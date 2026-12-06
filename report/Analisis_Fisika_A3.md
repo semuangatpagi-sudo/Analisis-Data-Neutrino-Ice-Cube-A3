@@ -91,6 +91,7 @@ Sebagai contoh, jarak sudut antara hotspot pertama (RA = 335°, Dec = 0°) dan N
 
 Perhitungan yang sama dilakukan terhadap seluruh lima hotspot untuk mengetahui kandidat yang memiliki jarak sudut paling dekat dengan NGC 1068.
 
+
 ### 2.4. Analisis Likelihood dan Test Statistic
 
 Nilai TS digunakan untuk mengukur perbandingan kecocokan antara model signal + background dan model background saja. Berdasarkan definisi TS:
@@ -143,7 +144,6 @@ $$
 Hasil tersebut menunjukkan bahwa berdasarkan nilai TS yang diperoleh, likelihood maksimum model signal + background secara matematis memiliki rasio sekitar 569.35 terhadap likelihood model background saja pada posisi hotspot pertama.
 
 Perhitungan ini merupakan transformasi matematis dari nilai TS yang telah diperoleh melalui program, bukan penghitungan ulang nilai likelihood secara independen. Nilai likelihood absolut masing-masing model tidak dapat ditentukan hanya dari nilai TS tanpa informasi tambahan mengenai hasil fungsi likelihood.
-
 ### 2.5. Evaluasi Signifikansi Statistik
 
 Nilai TS yang diperoleh dari pemindaian seluruh langit merupakan ukuran kecocokan model pada setiap posisi pengamatan. Akan tetapi, karena pemindaian dilakukan pada 2.520 titik, terdapat kemungkinan bahwa salah satu titik menghasilkan nilai TS tinggi akibat fluktuasi statistik background.
