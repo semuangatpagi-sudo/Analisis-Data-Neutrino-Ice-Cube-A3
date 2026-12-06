@@ -110,7 +110,9 @@ dengan:
 $$
 \Delta\ln\mathcal{L}
 =
-\ln\mathcal{L}_{s+b}-\ln\mathcal{L}_{b}
+\ln\mathcal{L}_{s+b}
+-
+\ln\mathcal{L}_{b}
 $$
 
 Untuk hotspot dengan nilai TS tertinggi sebesar 12.689, diperoleh:
@@ -136,7 +138,7 @@ $$
 \approx 569.35
 $$
 
-Hasil tersebut menunjukkan bahwa berdasarkan nilai TS yang diperoleh, likelihood maksimum model signal + background secara matematis memiliki rasio sekitar 569.35 terhadap likelihood model background saja.
+Hasil tersebut menunjukkan bahwa berdasarkan nilai TS yang diperoleh, likelihood maksimum model signal + background secara matematis memiliki rasio sekitar 569.35 terhadap likelihood model background saja pada posisi hotspot pertama.
 
 Perhitungan ini merupakan transformasi matematis dari nilai TS yang telah diperoleh melalui program, bukan penghitungan ulang nilai likelihood secara independen. Nilai likelihood absolut masing-masing model tidak dapat ditentukan hanya dari nilai TS tanpa informasi tambahan mengenai hasil fungsi likelihood.
 
