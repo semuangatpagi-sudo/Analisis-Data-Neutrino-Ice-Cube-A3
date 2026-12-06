@@ -91,25 +91,35 @@ Sebagai contoh, jarak sudut antara hotspot pertama (RA = 335°, Dec = 0°) dan N
 
 Perhitungan yang sama dilakukan terhadap seluruh lima hotspot untuk mengetahui kandidat yang memiliki jarak sudut paling dekat dengan NGC 1068.
 
-
-
 ### 2.4. Analisis Likelihood dan Test Statistic
 
-Nilai TS digunakan untuk mengukur perbandingan kecocokan antara model signal + background dan model background saja. Berdasarkan definisi TS, persamaan yang digunakan adalah $TS = 2\ln\left(\frac{\mathcal{L}_{s+b}}{\mathcal{L}_{b}}\right)$.
+Nilai TS digunakan untuk mengukur perbandingan kecocokan antara model signal + background dan model background saja. Berdasarkan definisi TS, persamaan yang digunakan adalah:
 
-Persamaan tersebut dapat dituliskan kembali menjadi $\Delta\ln\mathcal{L} = \frac{TS}{2}$, dengan $\Delta\ln\mathcal{L} = \ln\mathcal{L}_{s+b} - \ln\mathcal{L}_{b}$.
+**TS = 2 ln(Lₛ₊ᵦ / Lᵦ)**
+
+dengan:
+- Lₛ₊ᵦ merupakan likelihood maksimum untuk model signal + background.
+- Lᵦ merupakan likelihood untuk model background saja.
+
+Persamaan tersebut dapat dituliskan kembali menjadi:
+
+**Δln L = TS / 2**
+
+atau:
+
+**Δln L = ln(Lₛ₊ᵦ) − ln(Lᵦ)**
 
 Untuk hotspot dengan nilai TS tertinggi sebesar 12.689, diperoleh:
 
-$\Delta\ln\mathcal{L} = \frac{12.689}{2} = 6.3445$
+**Δln L = 12.689 / 2 = 6.3445**
 
 Rasio likelihood dapat diturunkan dari hubungan tersebut:
 
-$\frac{\mathcal{L}_{s+b}}{\mathcal{L}_{b}} = e^{6.3445}$
+**Lₛ₊ᵦ / Lᵦ = e⁶·³⁴⁴⁵**
 
 Sehingga diperoleh:
 
-$\frac{\mathcal{L}_{s+b}}{\mathcal{L}_{b}} \approx 569.35$
+**Lₛ₊ᵦ / Lᵦ ≈ 569.35**
 
 Hasil tersebut menunjukkan bahwa berdasarkan nilai TS yang diperoleh, likelihood maksimum model signal + background secara matematis memiliki rasio sekitar 569.35 terhadap likelihood model background saja pada posisi hotspot pertama.
 
