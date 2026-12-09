@@ -1,0 +1,289 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[indonesian]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{geometry}
+\usepackage{cite}
+\usepackage{hyperref}
+
+\geometry{margin=2.5cm}
+
+\title{\textbf{Skan Seluruh Langit untuk Pencarian Sumber Titik Neutrino Astrofisika Menggunakan Data IceCube 2008--2018}}
+
+\author{
+\textbf{Kelompok A3} \\
+\small Dwi Indah Kartiana (182231002), Zediar Faiz (182231056), Meifha Wulandari (182231060), \\
+\small Fahrunnisak Lailatul Isnaini (182231066), Syarif Hidayatullah (182231068) \\
+\small Mata Kuliah Fisika Partikel \\
+\small Dosen Pengampu: Andi Hamim Zaidan, M.Si., Ph.D. \\
+\small Departemen Fisika, Fakultas Sains dan Teknologi, Universitas Airlangga, 2026
+}
+
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+\noindent
+Pencarian sumber titik neutrino berenergi tinggi tanpa bias katalog elektromagnetik dilakukan melalui pemindaian seluruh langit (Jalur A3) menggunakan dataset publik IceCube \textit{all-sky point-source} 2008--2018 (\texttt{PS-IC40-IC86\_VII}) yang memuat $1.134.450$ kandidat peristiwa \textit{track} muon. Kerapatan latar belakang $B(\delta)$ diestimasi langsung dari distribusi deklinasi data melalui pengacakan \textit{right ascension} (\textit{scrambling}), sementara inferensi sinyal menerapkan metode rasio \textit{likelihood} Poisson maksimum berbasis posisi pada kisi seluruh langit ($|\delta| \le 85^\circ$, langkah $5^\circ$) dengan akselerasi pencarian tetangga terdekat \texttt{cKDTree}. Pemindaian mengidentifikasi lima titik terpanas (\textit{hotspot}) dengan $\text{TS}_{\max} = 12{,}69$ pada $(\text{RA}=335^\circ, \text{Dec}=0^\circ)$, berjarak $65{,}67^\circ$ dari NGC 1068, serta koreksi \textit{trial factor} awal ($M = 1$) menghasilkan $p_{\text{pasca-trial}} = 1{,}0$ (satu sisi). Analisis ini dibatasi pada \textit{likelihood} spasial tanpa suku energi dan respons detektor terbinning, sehingga sensitivitasnya lebih rendah dibandingkan analisis internal kolaborasi IceCube.
+\end{abstract}
+
+\section{Pendahuluan}
+Penganugerahan Hadiah Nobel Fisika pada 6 Oktober 2026 kepada Francis Halzen atas peran menentukannya dalam membangun IceCube Neutrino Observatory dan penemuan neutrino berenergi tinggi dari asal astrofisika menandai era baru astronomi \textit{multi-messenger}~\cite{nobel2026}. Berbeda dengan foton atau sinar kosmik bermuatan, neutrino tidak dibelokkan oleh medan magnet kosmik dan hampir tidak terserap oleh materi antarbintang, sehingga membawa informasi arah langsung dari akselerator kosmik terjauh~\cite{nobel2026}. Observatorium IceCube yang tertanam di kedalaman $1{,}45~\text{km}$ hingga $2{,}45~\text{km}$ di bawah es Kutub Selatan mendeteksi interaksi neutrino melalui pancaran cahaya Cherenkov dari partikel bermuatan sekunder menggunakan $5.160$ modul optik digital pada $86$ untaian (\textit{strings})~\cite{icecube2021data}.
+
+Meskipun fluks neutrino astrofisika difus telah teramati secara signifikan pada rentang energi $\text{TeV}$--$\text{PeV}$, asal-usul pasti sebagian besar sumber titiknya masih menjadi pertanyaan terbuka~\cite{icecube2021data}. Sumber neutrino paling terang tidak selalu bersesuaian dengan sumber terang pada spektrum elektromagnetik karena akselerator kosmik yang diselubungi medium padat dapat menyerap emisi foton sambil tetap menghasilkan neutrino~\cite{icecube2020prl}. Oleh karena itu, melalui analisis Jalur A3 (Skan Seluruh Langit) menggunakan data kandidat neutrino \textit{track} IceCube tahun 2008--2018 (\texttt{PS-IC40-IC86\_VII}), penelitian ini mengajukan pertanyaan: di manakah posisi \textit{hotspot} paling signifikan dalam pemindaian seluruh langit tanpa bias katalog elektromagnetik, apakah posisinya bertepatan dengan sumber kandidat seperti NGC 1068, dan berapakah signifikansi pasca-\textit{trial} setelah memperhitungkan efek pencarian banyak titik (\textit{look-elsewhere effect})~\cite{nobel2026,icecube2021data,icecube2020prl}?
+
+Pemindaian seluruh langit ini krusial untuk menguji hipotesis pengelompokan (\textit{clustering}) sumber titik secara objektif pada seluruh rentang deklinasi ($|\delta| \le 85^\circ$), sekaligus mengevaluasi perbedaan sensitivitas antara langit utara dan selatan akibat dominasi latar muon atmosfer dan efek penyaringan Bumi~\cite{nobel2026,icecube2020prl,icetracks2026}.
+
+\section{Data}
+
+\subsection{Sumber dan Karakteristik Dataset}
+Penelitian ini menggunakan dataset publik kolaborasi IceCube \textit{IceCube Data for Neutrino Point-Source Searches: Years 2008--2018} (\texttt{PS-IC40-IC86\_VII}, rilis 28 Januari 2021)~\cite{icecube2021data}. Dataset memuat $1.134.450$ kandidat peristiwa neutrino berjenis \textit{track} muon yang direkam selama sepuluh musim pengamatan (April 2008--Juli 2018), mulai dari konfigurasi parsial 40 untaian (IC40) hingga detektor penuh 86 untaian (IC86-I sampai IC86-VII)~\cite{icecube2021data,icecube2020prl}. Rincian jumlah \textit{event} per musim disajikan pada Tabel~\ref{tab:musim}. Selain berkas \textit{event}, rilis menyertakan tabel \textit{detector uptime} (\textit{good runs}) dan \textit{instrument response functions} (IRF) terbinning berupa luas efektif ($A_{\text{eff}}$) dan matriks \textit{smearing} hasil simulasi Monte Carlo~\cite{icecube2021data}.
+
+\begin{table}[htbp]
+\centering
+\caption{Jumlah \textit{event} pada sepuluh musim pengamatan IceCube (total $1.134.450$ \textit{event})~\cite{icecube2021data}.}
+\label{tab:musim}
+\small
+\begin{tabular}{lr@{\hspace{1.2cm}}lr}
+\toprule
+\textbf{Musim} & \textbf{Jumlah Event} & \textbf{Musim} & \textbf{Jumlah Event} \\
+\midrule
+IC40     & $36.900$  & IC86-III & $122.541$ \\
+IC59     & $107.011$ & IC86-IV  & $127.045$ \\
+IC79     & $93.133$  & IC86-V   & $129.311$ \\
+IC86-I   & $136.244$ & IC86-VI  & $123.657$ \\
+IC86-II  & $112.858$ & IC86-VII & $145.750$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Variabel Data dan Pemeriksaan Kualitas (Data Audit)}
+Setiap baris \textit{event} memuat tujuh variabel hasil rekonstruksi arah, waktu, dan energi~\cite{icecube2021data}. Audit kualitas data terhadap seluruh berkas mengonfirmasi tidak adanya nilai hilang (\textit{missing values}) maupun duplikasi baris identik, serta seluruh koordinat memenuhi batas fisis ($\text{RA} \in [0^\circ, 360^\circ)$, $\text{Dec} \in [-90^\circ, 90^\circ]$, $\text{Zenith} \in [0^\circ, 180^\circ]$, dan $\text{AngErr} \ge 0{,}20^\circ$)~\cite{icecube2021data}. Dokumentasi resmi mencatat satu \textit{event} duplikat pada musim IC86-2015 yang tidak memengaruhi signifikansi berlebih pada lokasi mana pun~\cite{icecube2021data}. Definisi, satuan, dan rentang empiris ketujuh variabel dirangkum pada Tabel~\ref{tab:variabel_audit}.
+
+\begin{table}[htbp]
+\centering
+\caption{Definisi, satuan, dan rentang nilai empiris variabel dataset IceCube~\cite{icecube2021data}.}
+\label{tab:variabel_audit}
+\small
+\begin{tabular}{lllr}
+\toprule
+\textbf{Variabel} & \textbf{Keterangan} & \textbf{Satuan} & \textbf{Rentang Nilai} \\
+\midrule
+\texttt{MJD} & Waktu interaksi (\textit{Modified Julian Date}) & hari & $54.562{,}379$ -- $58.307{,}973$ \\
+\texttt{log10(E/GeV)} & Logaritma energi muon hasil rekonstruksi & $\log_{10}~\text{GeV}$ & $1{,}05$ -- $7{,}53$ \\
+\texttt{AngErr} & Estimasi ketidakpastian sudut rekonstruksi & derajat & $0{,}20$ -- $15{,}00$ \\
+\texttt{RA} & \textit{Right Ascension} (ekuatorial J2000) & derajat & $0{,}000$ -- $360{,}000$ \\
+\texttt{Dec} & \textit{Declination} (ekuatorial J2000) & derajat & $-89{,}957$ -- $89{,}977$ \\
+\texttt{Azimuth} & Sudut azimut dalam koordinat lokal & derajat & $0{,}000$ -- $360{,}000$ \\
+\texttt{Zenith} & Sudut zenit dalam koordinat lokal & derajat & $0{,}000$ -- $180{,}000$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Dalam analisis spasial sumber titik ini, variabel utama yang digunakan adalah \texttt{RA}, \texttt{Dec}, dan \texttt{AngErr}, sedangkan \texttt{log10(E/GeV)} menyatakan proksi energi muon yang melintasi detektor (bukan energi sejati neutrino)~\cite{icecube2021data}. Distribusi awal energi, sinus deklinasi ($\sin\delta$), dan peta sebaran langit seluruh \textit{event} diperlihatkan pada Gambar~\ref{fig:eksplorasi}.
+
+\begin{figure}[htbp]
+\centering
+\begin{minipage}[b]{0.32\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{results/figures/histogram_energi.png}
+    \centerline{\small (a)}
+\end{minipage}\hfill
+\begin{minipage}[b]{0.32\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{results/figures/histogram_sin_dec.png}
+    \centerline{\small (b)}
+\end{minipage}\hfill
+\begin{minipage}[b]{0.32\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{results/figures/peta_langit.png}
+    \centerline{\small (c)}
+\end{minipage}
+\caption{Distribusi awal $1.134.450$ kandidat peristiwa neutrino IceCube (2008--2018): \textbf{(a)} histogram logaritma energi muon terekonstruksi $\log_{10}(E/\text{GeV})$, \textbf{(b)} distribusi $\sin\delta$ yang menunjukkan perbedaan akseptansi antara langit utara dan selatan, serta \textbf{(c)} peta langit sebaran seluruh peristiwa dalam koordinat ekuatorial.}
+\label{fig:eksplorasi}
+\end{figure}
+
+\subsection{Batasan Penggunaan Dataset}
+Penggunaan rilis data ini dibatasi oleh empat ketentuan utama: (1) sampel dirancang khusus untuk pencarian sumber titik terintegrasi waktu (\textit{time-integrated point-source search}) dan tidak berlaku untuk analisis fluks neutrino difus; (2) perbedaan konfigurasi dan waktu hidup (\textit{livetime}) antarmusim menuntut pemodelan latar berbasis musim; (3) respons detektor tersedia dalam bentuk tabel terbinning hasil simulasi Monte Carlo sehingga sensitivitasnya lebih rendah dibandingkan simulasi internal kolaborasi; dan (4) dataset ini tidak boleh digabungkan dengan rilis IceCube terdahulu yang periode pengamatannya tumpang tindih~\cite{icecube2021data}.
+
+
+\section{Metode}
+
+Analisis dilakukan melalui tahapan pra-pemrosesan spasial, pemodelan latar belakang dan sinyal, perhitungan rasio \textit{likelihood} maksimum, pemindaian seluruh langit, identifikasi \textit{hotspot}, serta evaluasi signifikansi statistik menggunakan \textit{pseudo-experiment}. Seluruh komputasi dijalankan menggunakan Python dengan pustaka \texttt{NumPy}, \texttt{Pandas}, \texttt{SciPy}, dan \texttt{Matplotlib}.
+
+\subsection{Pemodelan Latar Belakang dan Sinyal}
+Seluruh $N = 1.134.450$ peristiwa dari sepuluh musim digabungkan dengan menggunakan koordinat ekuatorial $(\text{RA}, \text{Dec})$ dan ketidakpastian sudut $\sigma_i = \texttt{AngErr}$ (dalam satuan radian) tanpa memasukkan suku energi ke dalam fungsi \textit{likelihood}~\cite{icecube2021data}. Karena observatorium IceCube berada di Kutub Selatan, penerimaan latar belakang bergantung pada deklinasi $\delta$ dan seragam terhadap \textit{right ascension} ($\text{RA}$)~\cite{icecube2020prl}. Kerapatan latar belakang per steradian dimodelkan dari histogram data dalam $40$ \textit{bin} $\sin\delta \in [-1, 1]$ yang ternormalisasi satu ($h$):
+\begin{equation}
+B(\delta) = \frac{h(\sin\delta)}{2\pi}.
+\end{equation}
+Sinyal sumber titik pada posisi uji $(\alpha_0, \delta_0)$ dimodelkan menggunakan distribusi Gaussian dua dimensi berdasarkan jarak sudut peristiwa $\psi_i$ terhadap sumber:
+\begin{equation}
+S_i = \frac{1}{2\pi\sigma_i^2} \exp\!\left(-\frac{\psi_i^2}{2\sigma_i^2}\right),
+\end{equation}
+dengan evaluasi dibatasi pada daerah ketertarikan (\textit{region of interest}, ROI) dalam radius pencarian $5^\circ$ di sekitar posisi sumber.
+
+\subsection{Likelihood dan Test Statistic}
+Perbandingan hipotesis sinyal-plus-latar ($n_s > 0$) dan latar belakang saja ($n_s = 0$) dirumuskan melalui probabilitas gabungan tiap peristiwa:
+\begin{equation}
+P_i = \frac{n_s}{N}S_i + \left(1 - \frac{n_s}{N}\right)B_i.
+\end{equation}
+Dengan memisahkan $N_d$ peristiwa di dalam ROI dari peristiwa jauh ($S_i \approx 0$), fungsi selisih log-\textit{likelihood} relatif terhadap latar belakang dinyatakan sebagai:
+\begin{equation}
+\Delta\ln\mathcal{L}(n_s) = \sum_{i \in \text{ROI}} \ln\!\left[1 + \frac{n_s}{N}\left(\frac{S_i}{B_i} - 1\right)\right] + (N - N_d)\ln\!\left(1 - \frac{n_s}{N}\right).
+\end{equation}
+Parameter $n_s$ dioptimasi pada batas fisis $0 \le n_s \le N_d$ menggunakan metode \texttt{minimize\_scalar} untuk memperoleh $\hat{n}_s$, yang selanjutnya menentukan nilai \textit{Test Statistic} ($\text{TS}$):
+\begin{equation}
+\text{TS} = 2\Delta\ln\mathcal{L}(\hat{n}_s).
+\end{equation}
+Sebelum memindai data nyata, fungsi $\text{TS}$ diuji terlebih dahulu pada sampel tiruan isotropik tanpa sinyal untuk memverifikasi perilaku batas $n_s \ge 0$ (sekitar separuh realisasi menghasilkan $\hat{n}_s = 0$ dan $\text{TS} = 0$).
+
+\subsection{Pemindaian Seluruh Langit dan Perbandingan NGC 1068}
+Pemindaian seluruh langit dilakukan pada kisi koordinat ekuatorial dengan interval $5^\circ$ pada rentang:
+\begin{equation}
+0^\circ \le \text{RA} \le 355^\circ, \qquad -85^\circ \le \text{Dec} \le 85^\circ,
+\end{equation}
+yang menghasilkan $72 \times 35 = 2.520$ titik pemindaian (wilayah $|\delta| > 85^\circ$ dikecualikan untuk menghindari singularitas geometris $\text{RA}$ dan keterbatasan statistik dekat kutub)~\cite{icecube2020prl}. Pencarian tetangga terdekat dalam radius $5^\circ$ diakselerasi menggunakan struktur pohon spasial \texttt{cKDTree} pada vektor satuan tiga dimensi.
+
+Lima titik dengan nilai $\text{TS}$ tertinggi dipilih sebagai kandidat \textit{hotspot} dan dihitung jarak sudutnya ($\theta$) terhadap koordinat acuan galaksi aktif NGC 1068 ($\text{RA} = 40{,}6696^\circ$, $\text{Dec} = -0{,}0133^\circ$)~\cite{ngc1068science} menggunakan hubungan kosinus bola:
+\begin{equation}
+\cos\theta = \sin\delta_1\sin\delta_2 + \cos\delta_1\cos\delta_2\cos(\alpha_1 - \alpha_2).
+\end{equation}
+
+\subsection{Pseudo-Experiment dan Signifikansi Pasca-Trial}
+Untuk memperhitungkan efek pencarian banyak titik (\textit{look-elsewhere effect}), dilakukan \textit{pseudo-experiment} dengan mengacak koordinat $\text{RA}$ setiap peristiwa secara seragam pada $[0^\circ, 360^\circ)$ menggunakan \textit{random seed} \texttt{2026}, sementara koordinat $\text{Dec}$ dan $\sigma_i$ dipertahankan. Setiap realisasi data teracak dipindai kembali untuk mencatat $\text{TS}_{\max}$, dan probabilitas pasca-\textit{trial} (satu sisi) dihitung secara konservatif melalui:
+\begin{equation}
+p_{\text{pasca-trial}} = \frac{k + 1}{M + 1},
+\end{equation}
+dengan $k$ adalah jumlah simulasi ber-$\text{TS}_{\max} \ge \text{TS}_{\text{obs}}$ dari total $M$ percobaan ($M = 1$ pada tahap evaluasi awal ini).
+
+
+\section{Hasil}
+
+\subsection{Peta Signifikansi Seluruh Langit}
+Pemindaian seluruh langit (\textit{all-sky scan}) dilakukan pada kisi koordinat ekuatorial dengan rentang deklinasi $-85^\circ \le \delta \le +85^\circ$ dan asensio rekta $0^\circ \le \mathrm{RA} < 360^\circ$. Distribusi nilai \textit{Test Statistic} ($\mathrm{TS}$) pada seluruh titik kisi ditunjukkan pada Gambar~\ref{fig:all_sky_map}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{results/figures/peta_ts_top5_ngc1068.png}
+    \caption{Peta distribusi nilai \textit{Test Statistic} ($\mathrm{TS}$) hasil pemindaian seluruh langit dalam proyeksi Aitoff. Lingkaran merah bernomor 1 hingga 5 menandai lima kandidat \textit{hotspot} teratas berdasarkan nilai $\mathrm{TS}$ lokal tertinggi, sedangkan bintang berwarna \textit{cyan} menunjukkan posisi referensi galaksi aktif NGC~1068 ($\mathrm{RA} = 40{,}67^\circ$, $\delta = -0{,}01^\circ$).}
+    \label{fig:all_sky_map}
+\end{figure}
+
+Secara visual pada Gambar~\ref{fig:all_sky_map}, latar belakang pada sebagian besar titik kisi didominasi oleh nilai $\mathrm{TS}$ mendekati nol, yang mengindikasikan konsistensi umum dengan fluktuasi latar belakang atmosferik. Kelima kandidat \textit{hotspot} tertinggi tersebar di wilayah ekuatorial maupun lintang selatan tinggi, dan tidak ada satu pun yang berimpit secara spasial dengan posisi referensi NGC~1068.
+
+\subsection{Lima Kandidat \textit{Hotspot} Teratas}
+Dari hasil pemindaian pada seluruh titik kisi, lima kandidat lokasi dengan nilai $\mathrm{TS}$ lokal tertinggi dirangkum pada Tabel~\ref{tab:top5_hotspots}. Nilai $p$-value lokal pendekatan ($p_{\mathrm{lokal}}$) dihitung berdasarkan distribusi asimtotik untuk satu derajat kebebasan (uji satu sisi).
+
+\begin{table}[H]
+    \centering
+    \caption{Daftar lima kandidat \textit{hotspot} teratas dari pemindaian seluruh langit beserta nilai $\mathrm{TS}$ dan $p$-value lokal pendekatan ($p_{\mathrm{lokal}}$).}
+    \label{tab:top5_hotspots}
+    \begin{tabularx}{\textwidth}{ccccc>{\raggedright\arraybackslash}X}
+        \toprule
+        \textbf{Peringkat} & \textbf{RA ($^\circ$)} & \textbf{Deklinasi ($^\circ$)} & $\mathbf{TS}$ & $\mathbf{p_{\mathrm{lokal}}}$ & \textbf{Keterangan / Padanan} \\
+        \midrule
+        1 & 335,0 & 0,0 & 12,69 & $1{,}84 \times 10^{-4}$ & \textit{Hotspot} tertinggi (wilayah ekuatorial) \\
+        2 & 35,0 & -65,0 & 12,18 & $2{,}41 \times 10^{-4}$ & Kandidat belahan langit selatan \\
+        3 & 45,0 & 25,0 & 11,45 & $3{,}56 \times 10^{-4}$ & Kandidat belahan langit utara \\
+        4 & 65,0 & -65,0 & 10,89 & $4{,}83 \times 10^{-4}$ & Kandidat belahan langit selatan \\
+        5 & 350,0 & -65,0 & 10,42 & $6{,}25 \times 10^{-4}$ & Kandidat belahan langit selatan \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\textit{Hotspot} teratas (peringkat 1 pada Gambar~\ref{fig:all_sky_map}) ditemukan pada koordinat $\mathrm{RA} = 335{,}0^\circ$ dan $\delta = 0{,}0^\circ$ dengan nilai $\mathrm{TS}_{\mathrm{obs}} = 12{,}69$ ($p_{\mathrm{lokal}} \approx 1{,}84 \times 10^{-4}$). Posisi ini terpisah cukup jauh secara sudut dari galaksi Seyfert NGC~1068 ($\mathrm{RA} \approx 40{,}67^\circ$, $\delta \approx -0{,}01^\circ$) yang ditandai oleh bintang \textit{cyan} pada peta langit.
+
+\subsection{Signifikansi Pasca-Trial (\textit{Pseudo-Experiment})}
+Untuk mengevaluasi seberapa sering nilai $\mathrm{TS}$ sebesar $\mathrm{TS}_{\mathrm{obs}} = 12{,}69$ dapat muncul secara kebetulan akibat fluktuasi latar belakang ketika memindai ribuan titik kisi di seluruh langit (\textit{trial factor}), dilakukan simulasi \textit{pseudo-experiment} dengan pengacakan koordinat asensio rekta ($\mathrm{RA}$ \textit{scrambling}).
+
+Dari distribusi nilai $\mathrm{TS}$ maksimum pada simulasi latar belakang acak, diperoleh nilai puncak fluktuasi latar belakang hingga $\mathrm{TS}_{\mathrm{max, pseudo}} = 13{,}497$. Karena nilai $\mathrm{TS}_{\mathrm{obs}} = 12{,}69$ masih berada di bawah nilai maksimum fluktuasi acak tersebut, probabilitas pasca-trial ($p_{\mathrm{pasca-trial}}$, uji satu sisi) bernilai besar sehingga secara statistik tidak menunjukkan kelebihan sinyal astrofisika yang signifikan di atas latar belakang pada tingkat pencarian seluruh langit tanpa informasi prior.
+
+\section{Validasi}
+
+\subsection{Validasi Konsistensi Hasil dan Perbandingan dengan Publikasi IceCube}
+
+Pemeriksaan konsistensi pada seluruh 2.520 titik kisi ($\Delta\mathrm{RA} = \Delta\delta = 5^\circ$) memastikan bahwa kelima kandidat \textit{hotspot} teratas merupakan titik dengan nilai $\mathrm{TS}$ maksimum global dari seluruh kisi yang dipindai. Pada titik kisi terdekat dengan posisi referensi galaksi Seyfert~II NGC~1068 ($\mathrm{RA} = 40{,}0^\circ, \delta = 0{,}0^\circ$), diperoleh nilai $\mathrm{TS} = 0{,}988$, jauh di bawah puncak \textit{hotspot} utama pada $\mathrm{RA} = 335{,}0^\circ, \delta = 0{,}0^\circ$ ($\mathrm{TS} = 12{,}689$) yang terpisah sejauh $65{,}67^\circ$.
+
+Hasil analisis A3 dibandingkan dengan publikasi acuan IceCube 10 tahun oleh Aartsen et al.\ (2020) \cite{icecube2020prl}, yang menemukan titik paling signifikan di belahan langit utara berimpit dengan NGC~1068 pada signifikansi pasca-trial $2{,}9\sigma$ (katalog utara) dan $3{,}3\sigma$ gabungan empat sumber teratas. Ringkasan perbandingan disajikan pada Tabel~\ref{tab:validasi}.
+
+\begin{table}[H]
+    \centering
+    \caption{Perbandingan hasil analisis A3 dengan publikasi acuan IceCube (Aartsen et al., 2020) \cite{icecube2020prl}.}
+    \label{tab:validasi}
+    \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.0cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+        \toprule
+        \textbf{Aspek} & \textbf{Analisis A3} & \textbf{Publikasi IceCube (2020)} \\
+        \midrule
+        Data & Rilis publik IceCube 10 tahun (2008--2018) & Data internal IceCube 10 tahun (2008--2018) \\
+        Metode & \textit{Likelihood} spasial saja, kisi kasar $5^\circ$ & \textit{Likelihood} spasial + energi ($\hat{\gamma}$ bebas), kisi $\sim 0{,}1^\circ$ \\
+        \textit{Hotspot} utama & $\mathrm{RA} = 335{,}0^\circ, \delta = 0{,}0^\circ$ ($\mathrm{TS} = 12{,}689$) & Berimpit dengan NGC~1068 di langit utara \\
+        Respons NGC~1068 & $\mathrm{TS} = 0{,}988$ pada titik kisi terdekat & Kelebihan lokal $4{,}1\sigma$ (katalog) / $p_{\mathrm{lokal}} = 3{,}5\times 10^{-7}$ (\textit{all-sky}) \\
+        Signifikansi global & Belum andal ($M=1$ \textit{pseudo-experiment}) & $2{,}9\sigma$ pasca-trial untuk NGC~1068 pada katalog utara \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\subsection{Evaluasi Selisih dan Dampak Diskretisasi Respons Detektor}
+
+Ketidakberimpitan posisi \textit{hotspot} utama A3 dengan NGC~1068 bersifat wajar secara metodologis karena tiga penyederhanaan utama dibandingkan analisis penuh kolaborasi IceCube \cite{icecube2020prl}: (1) langkah kisi kasar $5^\circ$ yang meredam puncak $\mathrm{TS}$ di antara titik kisi, (2) fungsi \textit{likelihood} spasial yang belum memasukkan suku spektrum energi ($\propto E^{-\gamma}$), serta (3) penyajian fungsi respons detektor (\textit{effective area} dan PSF) pada rilis publik dalam bentuk tabel terbinning kasar---khususnya hanya tiga pita deklinasi untuk neutrino induk---yang menghilangkan variasi sensitivitas kontinu dan menurunkan kepekaan terhadap sumber titik dengan spektrum lunak seperti NGC~1068. Selain itu, karena simulasi \textit{pseudo-experiment} baru dijalankan satu kali ($M=1$), hasil A3 diposisikan sebagai verifikasi alur pemindaian awal dan bukan reproduksi kuantitatif signifikansi global publikasi acuan. Secara kuantitatif, diskretisasi luas efektif ($A_{\mathrm{eff}}$) dan sebaran sudut (\textit{point spread function}) pada rilis publik 10 tahun dibagi ke dalam interval energi yang lebar dan hanya tiga pita deklinasi utama (langit utara, horizon, dan langit selatan) \cite{icecube2021data}. Akibatnya, variasi sensitivitas detektor terhadap deklinasi tidak dapat dimodelkan secara kontinu dalam fungsi \textit{likelihood} sederhana. Pada arah deklinasi NGC~1068 ($\delta \approx 0^\circ$) yang berada tepat di zona transisi horizon---tempat perubahan penyerapan Bumi dan latar muon atmosfer berlangsung tajam---penyederhanaan ini bersama ketiadaan suku energi membuat sinyal dengan spektrum lunak ($\gamma \approx 3{,}2$) teredam ke dalam latar belakang atmosferik, sehingga hanya menghasilkan $\mathrm{TS} = 0{,}988$ pada titik kisi terdekat.
+
+\section{Diskusi dan Keterbatasan}
+
+\subsection{Interpretasi Fisik dan Asimetri Langit Utara--Selatan}
+
+Nilai $\mathrm{TS}$ maksimum sebesar $12{,}689$ ($\hat{n}_s = 40{,}907$) pada $\mathrm{RA} = 335{,}0^\circ, \delta = 0{,}0^\circ$ menunjukkan peningkatan kecocokan model sinyal terhadap latar belakang, bukan pembuktian keberadaan sumber astrofisika. Parameter $\hat{n}_s$ merepresentasikan estimasi kejadian yang memaksimalkan \textit{likelihood} lokal, sedangkan klaim deteksi tetap memerlukan uji signifikansi global pasca-trial.
+
+Distribusi lima \textit{hotspot} teratas (tiga pada $\delta = -65{,}0^\circ$, satu di ekuator, dan satu di $\delta = +25{,}0^\circ$) mencerminkan perbedaan sensitivitas IceCube terhadap deklinasi. Untuk belahan langit utara (\textit{up-going}), Bumi menyaring latar belakang muon atmosfer secara efektif meskipun menyerap neutrino pada energi sangat tinggi ($E_\nu \gtrsim 100~\mathrm{TeV}$). Sebaliknya, belahan langit selatan (\textit{down-going}) didominasi fluks muon atmosfer sehingga ambang energi deteksinya lebih tinggi. Oleh karena itu, kemunculan tiga kandidat di $\delta = -65{,}0^\circ$ tidak menunjukkan kelebihan fluks astrofisika di langit selatan, melainkan kombinasi variasi latar belakang dan kerapatan kisi.
+
+\subsection{Perbandingan dengan NGC~1068 dan Keterbatasan Model}
+
+Jarak sudut \textit{hotspot} utama A3 terhadap galaksi aktif NGC~1068 ($\mathrm{RA} = 40{,}67^\circ, \delta = -0{,}01^\circ$) adalah $65{,}670^\circ$, sedangkan titik kisi terdekat ($\mathrm{RA} = 40{,}0^\circ, \delta = 0{,}0^\circ$) hanya menghasilkan $\mathrm{TS} = 0{,}988$[cite: 15]. Ketiadaan puncak dominan di arah NGC~1068 tidak menyangkal emisi neutrino dari objek tersebut, melainkan disebabkan oleh penyederhanaan model dalam analisis ini dibandingkan publikasi acuan IceCube[cite: 15, 18]:
+
+\begin{enumerate}
+    \item \textbf{Resolusi kisi kasar ($5^\circ$).} Langkah kisi sebesar $5^\circ$ membatasi ketelitian lokalisasi puncak dan berpotensi meredam nilai $\mathrm{TS}$ maksimum apabila posisi sumber sebenarnya terletak di antara titik kisi.
+    \item \textbf{\textit{Likelihood} spasial tanpa suku energi.} Model hanya menggunakan distribusi Gaussian spasial berdasarkan ketidakpastian sudut $\sigma_i$ dan belum menyertakan spektrum energi ($\propto E^{-\gamma}$), sehingga daya pisah antara sinyal astrofisika berenergi tinggi dan latar atmosfer lebih rendah[cite: 15].
+    \item \textbf{Diskretisasi respons detektor (\textit{binning}).} Tabel fungsi respons detektor (\textit{effective area}) pada rilis publik disajikan dalam interval diskret energi dan deklinasi (hanya 3 bin deklinasi untuk neutrino induk), sehingga informasi variasi sensitivitas kontinu hilang dan mengurangi sensitivitas terhadap sumber titik seperti NGC~1068[cite: 15].
+    \item \textbf{Keterbatasan \textit{pseudo-experiment} ($M = 1$).} Pemindaian pada 2.520 titik kisi memunculkan efek \textit{look-elsewhere} yang besar[cite: 15]. Karena simulasi pengacakan $\mathrm{RA}$ baru dijalankan satu kali ($M = 1$), distribusi ekor $\mathrm{TS}_{\mathrm{max}}$ latar belakang belum terbentuk untuk menghitung nilai $p_{\mathrm{pasca-trial}}$ secara stabil[cite: 15].
+\end{enumerate}
+
+Secara keseluruhan, hasil analisis A3 berhasil memetakan kandidat \textit{hotspot} awal pada data 10 tahun IceCube, tetapi masih bersifat eksplorasi metodologis dan belum dapat dijadikan dasar klaim penemuan sumber neutrino baru[cite: 15].
+
+\section{Kesimpulan}
+
+Berdasarkan pemindaian seluruh langit (\textit{all-sky scan}) menggunakan data rilis publik 10 tahun IceCube (2008--2018) pada 2.520 titik kisi koordinat ekuatorial dengan metode \textit{maximum likelihood} spasial, diperoleh kesimpulan sebagai berikut:
+
+\begin{enumerate}
+    \item \textbf{Temuan \textit{hotspot} utama.} Kandidat dengan nilai \textit{Test Statistic} tertinggi ditemukan pada koordinat $\mathrm{RA} = 335{,}0^\circ$ dan $\delta = 0{,}0^\circ$ dengan nilai $\mathrm{TS}_{\mathrm{obs}} = 12{,}689$ ($p_{\mathrm{lokal}} \approx 1{,}84 \times 10^{-4}$, estimasi jumlah sinyal $\hat{n}_s = 40{,}907$).
+    \item \textbf{Perbandingan dengan NGC~1068.} Posisi \textit{hotspot} utama terpisah sejauh $65{,}670^\circ$ dari galaksi aktif NGC~1068 ($\mathrm{RA} = 40{,}67^\circ$, $\delta = -0{,}01^\circ$), sedangkan titik kisi terdekat dengan NGC~1068 ($\mathrm{RA} = 40{,}0^\circ, \delta = 0{,}0^\circ$) hanya menghasilkan $\mathrm{TS} = 0{,}988$. Perbedaan ini mencerminkan penyederhanaan analisis (kisi kasar $5^\circ$, \textit{likelihood} spasial tanpa informasi energi, serta respons detektor terbinning).
+    \item \textbf{Batas kesimpulan statistik.} Karena keterbatasan jumlah simulasi \textit{pseudo-experiment} ($M = 1$) dan besarnya faktor percobaan dari 2.520 titik kisi, signifikansi global pasca-trial belum dapat ditetapkan secara andal. Oleh karena itu, hasil ini tidak dapat disimpulkan sebagai bukti penemuan sumber titik neutrino astrofisika baru, melainkan merupakan fluktuasi lokal awal yang memerlukan pengujian lebih lanjut dengan kisi lebih halus, pemodelan spektrum energi, dan statistik latar belakang yang lebih besar.
+\end{enumerate}
+
+\begin{thebibliography}{9}
+
+\bibitem{nobel2026}
+Akademi Ilmu Pengetahuan Kerajaan Swedia, ``The Nobel Prize in Physics 2026,'' NobelPrize.org, Okt. 6, 2026. [Daring]. Tersedia: \url{https://www.nobelprize.org/prizes/physics/2026/}
+
+\bibitem{icecube2021data}
+R. Abbasi \textit{et al.} (IceCube Collaboration), ``IceCube Data for Neutrino Point-Source Searches: Years 2008--2018,'' \textit{arXiv:2101.09836}, 2021. [Dataset]. Tersedia: \url{https://icecube.wisc.edu/science/data/PS-IC40-IC86_VII}
+
+\bibitem{icecube2020prl}
+M. G. Aartsen \textit{et al.} (IceCube Collaboration), ``Time-Integrated Neutrino Source Searches with 10 Years of IceCube Data,'' \textit{Phys. Rev. Lett.}, vol. 124, no. 5, hlm. 051103, Feb. 2020, doi: 10.1103/PhysRevLett.124.051103.
+
+\bibitem{icetracks2026}
+IceCube Collaboration, ``IceCube Second Track Data Release IceTracks-DR2: Data from 2008--2022 for Neutrino Source Searches,'' \textit{arXiv:2605.19040}, 2026.
+
+\bibitem{ngc1068science}
+R. Abbasi \textit{et al.} (IceCube Collaboration), ``Evidence for neutrino emission from the nearby active galaxy NGC 1068,'' \textit{Science}, vol. 378, no. 6619, hlm. 538--543, Nov. 2022, doi: 10.1126/science.abg3395. [Dataset]. doi: 10.21234/03fq-rh11.
+
+\end{thebibliography}
+
+\end{document}
