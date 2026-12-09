@@ -1,0 +1,432 @@
+
+# ============================================================
+# FILE 13 - ANALISIS FISIKA MANUAL
+# PROYEK ANALISIS DATA NEUTRINO ICECUBE A3
+# ============================================================
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from pathlib import Path
+
+# ============================================================
+# 1. PERSIAPAN DIREKTORI
+# ============================================================
+
+table_dir = Path("results/tables")
+figure_dir = Path("results/figures")
+
+table_dir.mkdir(parents=True, exist_ok=True)
+figure_dir.mkdir(parents=True, exist_ok=True)
+
+# ============================================================
+# 2. MEMBACA DATA HASIL ANALISIS
+# ============================================================
+
+all_sky = pd.read_csv(table_dir / "all_sky_scan.csv")
+
+all_sky.columns = all_sky.columns.str.strip().str.lower()
+
+print("DATA ALL-SKY SCAN")
+print("=================")
+print("Jumlah titik pemindaian:", len(all_sky))
+print(all_sky.head())
+
+# ============================================================
+# 3. MENENTUKAN KOORDINAT NGC 1068
+# ============================================================
+
+# Koordinat NGC 1068 (J2000)
+ra_ngc = 40.6696
+dec_ngc = -0.0133
+
+# ============================================================
+# 4. MENGHITUNG JARAK SUDUT HOTSPOT
+# ============================================================
+
+def angular_distance(ra1, dec1, ra2, dec2):
+
+    ra1 = np.radians(ra1)
+    dec1 = np.radians(dec1)
+    ra2 = np.radians(ra2)
+    dec2 = np.radians(dec2)
+
+    cos_theta = (
+        np.sin(dec1) * np.sin(dec2)
+        + np.cos(dec1) * np.cos(dec2)
+        * np.cos(ra1 - ra2)
+    )
+
+    cos_theta = np.clip(cos_theta, -1, 1)
+
+    return np.degrees(np.arccos(cos_theta))
+
+
+# Mengambil lima hotspot dengan TS tertinggi
+top5 = all_sky.nlargest(5, "ts").copy()
+top5 = top5.reset_index(drop=True)
+
+top5["Peringkat"] = np.arange(1, len(top5) + 1)
+
+# Menghitung jarak sudut setiap hotspot ke NGC 1068
+top5["Jarak_NGC1068_deg"] = angular_distance(
+    top5["ra"],
+    top5["dec"],
+    ra_ngc,
+    dec_ngc
+)
+
+print("\nLIMA HOTSPOT TERTINGGI")
+print("======================")
+
+print(
+    top5[
+        ["Peringkat", "ra", "dec", "ts",
+         "ns_hat", "Jarak_NGC1068_deg"]
+    ].round(3).to_string(index=False)
+)
+
+# Menentukan hotspot terdekat dengan NGC 1068
+closest = top5.loc[
+    top5["Jarak_NGC1068_deg"].idxmin()
+]
+
+print("\nHOTSPOT TERDEKAT DENGAN NGC 1068")
+print("================================")
+print(closest)
+
+
+# ============================================================
+# 5. MENENTUKAN TS MAKSIMUM ALL-SKY SCAN
+# ============================================================
+
+max_idx = all_sky["ts"].idxmax()
+max_hotspot = all_sky.loc[max_idx]
+
+ts_max = max_hotspot["ts"]
+
+print("\nHOTSPOT DENGAN TS MAKSIMUM")
+print("==========================")
+print("RA  :", max_hotspot["ra"], "derajat")
+print("Dec :", max_hotspot["dec"], "derajat")
+print("TS  :", ts_max)
+
+
+# ============================================================
+# 6. TRANSFORMASI MATEMATIS TEST STATISTIC
+# ============================================================
+
+delta_lnL = ts_max / 2
+likelihood_ratio = np.exp(delta_lnL)
+
+print("\nTRANSFORMASI TEST STATISTIC")
+print("===========================")
+print(f"TS maksimum      : {ts_max:.4f}")
+print(f"Delta ln(L)      : {delta_lnL:.4f}")
+print(f"Likelihood ratio : {likelihood_ratio:.4f}")
+
+
+# ============================================================
+# 7. MENCARI TITIK GRID TERDEKAT NGC 1068
+# ============================================================
+
+all_sky["jarak_ngc1068_deg"] = angular_distance(
+    all_sky["ra"],
+    all_sky["dec"],
+    ra_ngc,
+    dec_ngc
+)
+
+closest_grid = all_sky.loc[
+    all_sky["jarak_ngc1068_deg"].idxmin()
+]
+
+print("\nTITIK GRID TERDEKAT NGC 1068")
+print("============================")
+print(closest_grid)
+
+
+# ============================================================
+# 8. ANALISIS DISTRIBUSI HOTSPOT UTARA DAN SELATAN
+# ============================================================
+
+top5["Wilayah"] = np.where(
+    top5["dec"] >= 0,
+    "Belahan Langit Utara",
+    "Belahan Langit Selatan"
+)
+
+print("\nDISTRIBUSI LIMA HOTSPOT")
+print("=======================")
+print(top5["Wilayah"].value_counts())
+
+
+# ============================================================
+# 9. MEMBACA HASIL PSEUDO-EXPERIMENT
+# ============================================================
+
+post_trial_file = table_dir / "post_trial_summary.csv"
+
+if post_trial_file.exists():
+
+    post_trial = pd.read_csv(post_trial_file)
+
+    print("\nHASIL PSEUDO-EXPERIMENT")
+    print("=======================")
+    print(post_trial.to_string(index=False))
+
+    print(
+        "\nCatatan: hasil dengan M = 1 "
+        "belum cukup untuk menentukan "
+        "signifikansi post-trial secara andal."
+    )
+
+else:
+    print("\nFile post_trial_summary.csv tidak ditemukan.")
+
+
+# ============================================================
+# 10. GRAFIK JARAK LIMA HOTSPOT TERHADAP NGC 1068
+# ============================================================
+
+plt.figure(figsize=(9, 5))
+
+plt.bar(
+    top5["Peringkat"],
+    top5["Jarak_NGC1068_deg"]
+)
+
+plt.xlabel("Peringkat Hotspot")
+plt.ylabel("Jarak Sudut terhadap NGC 1068 (derajat)")
+
+plt.title(
+    "Jarak Lima Hotspot terhadap NGC 1068"
+)
+
+plt.xticks(top5["Peringkat"])
+plt.grid(axis="y", alpha=0.3)
+
+plt.tight_layout()
+
+plt.savefig(
+    figure_dir / "jarak_hotspot_ngc1068.png",
+    dpi=300,
+    bbox_inches="tight"
+)
+
+plt.show()
+
+
+# ============================================================
+# 11. PETA ALL-SKY TS DENGAN TOP 5 HOTSPOT DAN NGC 1068
+# ============================================================
+
+def convert_ra(ra):
+
+    ra_rad = np.radians(ra)
+
+    ra_plot = (
+        (ra_rad + np.pi) % (2 * np.pi)
+    ) - np.pi
+
+    return -ra_plot
+
+
+# Koordinat seluruh titik pemindaian
+ra_plot = convert_ra(all_sky["ra"].to_numpy())
+dec_plot = np.radians(all_sky["dec"].to_numpy())
+
+# Koordinat lima hotspot
+top5_ra = convert_ra(top5["ra"].to_numpy())
+top5_dec = np.radians(top5["dec"].to_numpy())
+
+# Koordinat NGC 1068
+ngc_ra_plot = convert_ra(ra_ngc)
+ngc_dec_plot = np.radians(dec_ngc)
+
+# Membuat peta Mollweide
+fig = plt.figure(figsize=(13, 7))
+
+ax = fig.add_subplot(
+    111,
+    projection="mollweide"
+)
+
+# Sebaran TS seluruh langit
+sc = ax.scatter(
+    ra_plot,
+    dec_plot,
+    c=all_sky["ts"],
+    cmap="viridis",
+    s=20,
+    edgecolors="none"
+)
+
+# Menandai lima hotspot tertinggi
+ax.scatter(
+    top5_ra,
+    top5_dec,
+    marker="o",
+    s=100,
+    facecolors="none",
+    edgecolors="red",
+    linewidths=1.8,
+    label="Top 5 Hotspots",
+    zorder=5
+)
+
+# Memberikan nomor peringkat hotspot
+for i, row in top5.iterrows():
+
+    ax.annotate(
+        str(int(row["Peringkat"])),
+        (top5_ra[i], top5_dec[i]),
+        xytext=(5, 5),
+        textcoords="offset points",
+        color="red",
+        fontsize=10,
+        fontweight="bold"
+    )
+
+# Menandai posisi NGC 1068
+ax.scatter(
+    ngc_ra_plot,
+    ngc_dec_plot,
+    marker="*",
+    s=250,
+    color="cyan",
+    edgecolors="black",
+    linewidths=0.8,
+    label="NGC 1068",
+    zorder=6
+)
+
+# Pengaturan tampilan peta
+ax.grid(True, alpha=0.4)
+
+ax.set_xlabel("Right Ascension (RA)")
+ax.set_ylabel("Declination (Dec)")
+
+ax.set_title(
+    "All-Sky Test Statistic Map with "
+    "Top 5 Hotspots and NGC 1068",
+    pad=18
+)
+
+# Colorbar
+cbar = plt.colorbar(
+    sc,
+    ax=ax,
+    orientation="horizontal",
+    pad=0.10,
+    fraction=0.05
+)
+
+cbar.set_label("Test Statistic (TS)")
+
+ax.legend(
+    loc="lower left",
+    bbox_to_anchor=(0.02, -0.18)
+)
+
+plt.tight_layout()
+
+# Menyimpan grafik All-Sky
+plt.savefig(
+    figure_dir / "peta_ts_top5_ngc1068.png",
+    dpi=300,
+    bbox_inches="tight"
+)
+
+plt.show()
+
+
+# ============================================================
+# 12. MENYIMPAN TABEL HASIL ANALISIS
+# ============================================================
+
+top5.to_csv(
+    table_dir / "hasil_analisis_fisika_manual.csv",
+    index=False
+)
+
+
+# ============================================================
+# 13. RINGKASAN AKHIR
+# ============================================================
+
+print("\n======================================")
+print("ANALISIS FISIKA MANUAL SELESAI")
+print("======================================")
+
+print("TS maksimum:", round(ts_max, 4))
+
+print(
+    "Hotspot terdekat dengan NGC 1068:",
+    int(closest["Peringkat"])
+)
+
+print(
+    "Jarak sudut:",
+    round(closest["Jarak_NGC1068_deg"], 4),
+    "derajat"
+)
+
+print("\nFILE HASIL ANALISIS:")
+print("- results/tables/hasil_analisis_fisika_manual.csv")
+print("- results/figures/jarak_hotspot_ngc1068.png")
+print("- results/figures/peta_ts_top5_ngc1068.png")
+
+# ============================================================
+# 14. VISUALISASI PSEUDO-EXPERIMENT
+# ============================================================
+
+pseudo_file = table_dir / "pseudo_experiment_ts.csv"
+
+if pseudo_file.exists():
+
+    pseudo = pd.read_csv(pseudo_file)
+    pseudo.columns = pseudo.columns.str.strip().str.lower()
+
+    # Mengambil nilai TS hasil simulasi
+    ts_pseudo = pseudo["ts_max"].dropna()
+
+    # TS observasi dari all-sky scan
+    ts_observed = all_sky["ts"].max()
+
+    plt.figure(figsize=(9, 5))
+
+    plt.hist(
+        ts_pseudo,
+        bins=20,
+        edgecolor="black",
+        alpha=0.8
+    )
+
+    plt.axvline(
+        ts_observed,
+        color="red",
+        linestyle="--",
+        linewidth=2,
+        label=f"TS observasi = {ts_observed:.3f}"
+    )
+
+    plt.xlabel("TS maksimum")
+    plt.ylabel("Frekuensi")
+    plt.title("Pseudo-Experiment")
+    plt.legend()
+    plt.grid(axis="y", alpha=0.3)
+    plt.tight_layout()
+
+    plt.savefig(
+        figure_dir / "pseudo_experiment_histogram_manual.png",
+        dpi=300,
+        bbox_inches="tight"
+    )
+
+    plt.show()
+
+    print("Grafik pseudo-experiment berhasil disimpan.")
+
+else:
+    print("File pseudo_experiment_ts.csv tidak ditemukan.")
